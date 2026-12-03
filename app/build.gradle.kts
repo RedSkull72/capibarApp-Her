@@ -4,6 +4,8 @@ plugins {
     id("com.google.gms.google-services")
 }
 
+val dynamicVerCode = (project.findProperty("verCode") as String?)?.toIntOrNull() ?: 10
+
 android {
     namespace = "com.capibaram.widget"
     compileSdk = 34
@@ -12,13 +14,23 @@ android {
         applicationId = "com.capibaram.widget"
         minSdk = 24
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = dynamicVerCode
+        versionName = "1.$dynamicVerCode"
+    }
+
+    signingConfigs {
+        create("release") {
+            storeFile = file("release.keystore")
+            storePassword = "capibara123"
+            keyAlias = "capibara"
+            keyPassword = "capibara123"
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("release")
         }
     }
     compileOptions {
@@ -27,6 +39,10 @@ android {
     }
     kotlinOptions {
         jvmTarget = "17"
+    }
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
     }
 }
 

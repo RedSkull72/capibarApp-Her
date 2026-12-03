@@ -1,6 +1,7 @@
 package com.capibaram.widget
 
 import android.Manifest
+import android.app.AlertDialog
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
@@ -23,10 +24,16 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.ValueEventListener
+import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
 
 class MainActivity : AppCompatActivity() {
 
@@ -35,8 +42,12 @@ class MainActivity : AppCompatActivity() {
     private lateinit var msgView: TextView
     private lateinit var imageView: ImageView
     private lateinit var animOverlay: AnimationOverlayView
+    private lateinit var updateStatusText: TextView
     private var currentAnim = "none"
     private var lastPlayedTimestamp = 0L
+
+    private val repoOwner = "RedSkull72"
+    private val repoName = "capibaram-widget"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -122,6 +133,15 @@ class MainActivity : AppCompatActivity() {
         }
         container.addView(pinWidgetBtn)
 
+        updateStatusText = TextView(this).apply {
+            text = ""
+            textSize = 13f
+            setTextColor(Color.parseColor("#94A3B8"))
+            gravity = Gravity.CENTER
+            setPadding(0, 28, 0, 0)
+        }
+        container.addView(updateStatusText)
+
         scroll.addView(container)
         root.addView(scroll)
 
@@ -138,6 +158,113 @@ class MainActivity : AppCompatActivity() {
 
         applyDataToUi(WidgetData.load(this), autoPlay = true)
         listenLiveFirebase()
+        checkForOtaUpdate()
+    }
+
+    private fun getInstalledVersionCode(): Long {
+        return try {
+            val info = packageManager.getPackageInfo(packageName, 0)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode else info.versionCode.toLong()
+        } catch (e: Exception) {
+            1L
+        }
+    }
+
+    private fun checkForOtaUpdate() {
+        Thread {
+            try {
+                val apiUrl = URL("https://api.github.com/repos/$repoOwner/$repoName/releases/tags/latest")
+                val conn = (apiUrl.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    setRequestProperty("Accept", "application/vnd.github+json")
+                    connectTimeout = 8000
+                    readTimeout = 8000
+                }
+                if (conn.responseCode != 200) return@Thread
+
+                val response = conn.inputStream.bufferedReader().use { it.readText() }
+                val json = JSONObject(response)
+                val body = json.optString("body", "")
+                val match = Regex("VERSION_CODE=(\\d+)").find(body) ?: return@Thread
+                val remoteCode = match.groupValues[1].toLongOrNull() ?: return@Thread
+                val localCode = getInstalledVersionCode()
+
+                if (remoteCode > localCode) {
+                    val apkUrl = "https://github.com/$repoOwner/$repoName/releases/download/latest/Capibaram.apk"
+                    runOnUiThread {
+                        if (!isFinishing) {
+                            AlertDialog.Builder(this)
+                                .setTitle("✨ Yeni Güncelleme Var!")
+                                .setMessage("Uygulamaya yeni özellikler eklendi. Eski verilerin silinmeden tek tuşla güncellemek ister misin?")
+                                .setPositiveButton("Güncelle") { _, _ ->
+                                    downloadAndInstallApk(apkUrl)
+                                }
+                                .setNegativeButton("Sonra", null)
+                                .show()
+                        }
+                    }
+                }
+            } catch (_: Exception) {
+            }
+        }.start()
+    }
+
+    private fun downloadAndInstallApk(apkUrl: String) {
+        updateStatusText.setTextColor(Color.parseColor("#F59E0B"))
+        updateStatusText.text = "Güncelleme indiriliyor... %0"
+
+        Thread {
+            try {
+                val url = URL(apkUrl)
+                val conn = (url.openConnection() as HttpURLConnection).apply {
+                    instanceFollowRedirects = true
+                    connectTimeout = 15000
+                    readTimeout = 30000
+                }
+                val totalSize = conn.contentLength
+                val outFile = File(externalCacheDir, "CapibaramUpdate.apk")
+                if (outFile.exists()) outFile.delete()
+
+                conn.inputStream.use { input ->
+                    FileOutputStream(outFile).use { output ->
+                        val buffer = ByteArray(8192)
+                        var downloaded = 0L
+                        var read: Int
+                        while (input.read(buffer).also { read = it } != -1) {
+                            output.write(buffer, 0, read)
+                            downloaded += read
+                            if (totalSize > 0) {
+                                val pct = ((downloaded * 100) / totalSize).toInt()
+                                runOnUiThread {
+                                    updateStatusText.text = "Güncelleme indiriliyor... %$pct"
+                                }
+                            }
+                        }
+                    }
+                }
+
+                runOnUiThread {
+                    updateStatusText.setTextColor(Color.parseColor("#4ADE80"))
+                    updateStatusText.text = "İndirme tamamlandı, kurulum açılıyor..."
+                    val uri = FileProvider.getUriForFile(
+                        this,
+                        "$packageName.fileprovider",
+                        outFile
+                    )
+                    val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(uri, "application/vnd.android.package-archive")
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    startActivity(installIntent)
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    updateStatusText.setTextColor(Color.parseColor("#F87171"))
+                    updateStatusText.text = "Güncelleme indirilemedi: ${e.message}"
+                }
+            }
+        }.start()
     }
 
     private fun makeButton(label: String, bgHex: String, fgHex: String, onClick: () -> Unit): Button {

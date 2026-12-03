@@ -1,9 +1,12 @@
-name: Build Android APK
+name: Build & Release Signed APK
 
 on:
   push:
     branches: [ main, master ]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -18,16 +21,33 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      - name: Generate Fixed Signing Keystore
+        run: |
+          if [ ! -f app/release.keystore ]; then
+            keytool -genkeypair -v -keystore app/release.keystore -alias capibara -keyalg RSA -keysize 2048 -validity 10000 -storepass capibara123 -keypass capibara123 -dname "CN=Capibaram, OU=App, O=Capibaram, L=Istanbul, S=Istanbul, C=TR"
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add app/release.keystore
+            git commit -m "chore: save fixed release keystore"
+            git push
+          fi
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
 
-      - name: Build Debug APK
-        run: gradle assembleDebug
+      - name: Build Signed Release APK
+        run: |
+          VER_CODE=$((10 + GITHUB_RUN_NUMBER))
+          echo "VER_CODE=$VER_CODE" >> $GITHUB_ENV
+          gradle assembleRelease -PverCode=$VER_CODE
+          cp app/build/outputs/apk/release/app-release.apk Capibaram.apk
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+      - name: Publish to GitHub Release
+        uses: softprops/action-gh-release@v2
         with:
-          name: Capibaram-Widget-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          tag_name: latest
+          name: Capibaram Son Sürüm
+          body: "VERSION_CODE=${{ env.VER_CODE }}"
+          files: Capibaram.apk

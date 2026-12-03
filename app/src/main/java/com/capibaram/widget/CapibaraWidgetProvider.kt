@@ -6,8 +6,13 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
-import android.util.TypedValue
+import android.graphics.Paint
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
 import android.view.View
 import android.widget.RemoteViews
 
@@ -34,6 +39,36 @@ class CapibaraWidgetProvider : AppWidgetProvider() {
             }
         }
 
+        private fun renderTextBitmap(
+            context: Context,
+            text: String,
+            colorInt: Int,
+            textSizeSp: Float,
+            fontKey: String
+        ): Bitmap? {
+            if (text.isBlank()) return null
+            val density = context.resources.displayMetrics.density
+            val widthPx = (260 * density).toInt().coerceIn(480, 720)
+            val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = colorInt
+                textSize = textSizeSp * density
+                typeface = WidgetData.getTypeface(fontKey)
+            }
+            val layout = StaticLayout.Builder
+                .obtain(text, 0, text.length, paint, widthPx)
+                .setAlignment(Layout.Alignment.ALIGN_CENTER)
+                .setLineSpacing(0f, 1.15f)
+                .setIncludePad(false)
+                .build()
+
+            val heightPx = (layout.height + (12 * density).toInt()).coerceAtLeast(1)
+            val bitmap = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            canvas.translate(0f, 6 * density)
+            layout.draw(canvas)
+            return bitmap
+        }
+
         fun updateSingleWidget(
             context: Context,
             appWidgetManager: AppWidgetManager,
@@ -47,9 +82,7 @@ class CapibaraWidgetProvider : AppWidgetProvider() {
 
             views.setInt(R.id.widget_bg_img, "setColorFilter", bgInt)
             views.setTextColor(R.id.widget_title, fgInt)
-            views.setTextColor(R.id.widget_message, fgInt)
             views.setTextViewText(R.id.widget_title, data.title.ifBlank { "SANA NOT" })
-            views.setTextViewText(R.id.widget_message, data.message)
 
             if (data.animation != "none" && data.animation.isNotBlank()) {
                 views.setTextViewText(R.id.widget_badge, "✨ Dokun")
@@ -60,23 +93,30 @@ class CapibaraWidgetProvider : AppWidgetProvider() {
 
             val bmp = WidgetData.decodeBitmap(data.imageBase64)
             val msgLen = data.message.trim().length
+            val sizeSp: Float
             if (bmp != null) {
                 views.setImageViewBitmap(R.id.widget_image, bmp)
                 views.setViewVisibility(R.id.widget_image, View.VISIBLE)
                 views.setViewVisibility(R.id.spacer_top, View.GONE)
                 views.setViewVisibility(R.id.spacer_bottom, View.GONE)
-                val sizeSp = if (msgLen <= 30) 17f else 14f
-                views.setTextViewTextSize(R.id.widget_message, TypedValue.COMPLEX_UNIT_SP, sizeSp)
+                sizeSp = if (msgLen <= 30) 17f else 14f
             } else {
                 views.setViewVisibility(R.id.widget_image, View.GONE)
                 views.setViewVisibility(R.id.spacer_top, View.VISIBLE)
                 views.setViewVisibility(R.id.spacer_bottom, View.VISIBLE)
-                val sizeSp = when {
+                sizeSp = when {
                     msgLen <= 20 -> 25f
                     msgLen <= 55 -> 20f
                     else -> 16f
                 }
-                views.setTextViewTextSize(R.id.widget_message, TypedValue.COMPLEX_UNIT_SP, sizeSp)
+            }
+
+            val msgBmp = renderTextBitmap(context, data.message, fgInt, sizeSp, data.font)
+            if (msgBmp != null) {
+                views.setImageViewBitmap(R.id.widget_message_img, msgBmp)
+                views.setViewVisibility(R.id.widget_message_img, View.VISIBLE)
+            } else {
+                views.setViewVisibility(R.id.widget_message_img, View.GONE)
             }
 
             val intent = Intent(context, MainActivity::class.java).apply {

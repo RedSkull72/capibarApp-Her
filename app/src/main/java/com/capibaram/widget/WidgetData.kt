@@ -3,6 +3,7 @@ package com.capibaram.widget
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Typeface
 import android.util.Base64
 
 data class WidgetData(
@@ -12,6 +13,7 @@ data class WidgetData(
     val animation: String = "none",
     val bgColor: String = "#1e222d",
     val fgColor: String = "#ffffff",
+    val font: String = "default",
     val updatedAt: Long = 0L
 ) {
     companion object {
@@ -25,6 +27,7 @@ data class WidgetData(
                 .putString("animation", data.animation)
                 .putString("bgColor", data.bgColor)
                 .putString("fgColor", data.fgColor)
+                .putString("font", data.font)
                 .putLong("updatedAt", data.updatedAt)
                 .apply()
         }
@@ -38,8 +41,18 @@ data class WidgetData(
                 animation = p.getString("animation", "none") ?: "none",
                 bgColor = p.getString("bgColor", "#1e222d") ?: "#1e222d",
                 fgColor = p.getString("fgColor", "#ffffff") ?: "#ffffff",
+                font = p.getString("font", "default") ?: "default",
                 updatedAt = p.getLong("updatedAt", 0L)
             )
+        }
+
+        fun getTypeface(fontKey: String): Typeface {
+            return when (fontKey) {
+                "cursive" -> Typeface.create("cursive", Typeface.BOLD)
+                "serif" -> Typeface.create(Typeface.SERIF, Typeface.BOLD)
+                "mono" -> Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+                else -> Typeface.DEFAULT_BOLD
+            }
         }
 
         fun decodeBitmap(base64Str: String): Bitmap? {

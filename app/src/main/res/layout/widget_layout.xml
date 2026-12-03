@@ -71,18 +71,13 @@
             android:layout_weight="1"
             android:visibility="visible" />
 
-        <TextView
-            android:id="@+id/widget_message"
+        <ImageView
+            android:id="@+id/widget_message_img"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:ellipsize="end"
-            android:gravity="center"
-            android:maxLines="6"
-            android:text="Mesaj bekleniyor..."
-            android:textColor="#FFFFFF"
-            android:textSize="22sp"
-            android:textStyle="bold" />
+            android:adjustViewBounds="true"
+            android:scaleType="fitCenter" />
 
         <TextView
             android:id="@+id/spacer_bottom"

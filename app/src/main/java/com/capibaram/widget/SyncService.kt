@@ -73,6 +73,7 @@ class SyncService : Service() {
                     animation = snapshot.child("animation").getValue(String::class.java) ?: "none",
                     bgColor = snapshot.child("bgColor").getValue(String::class.java) ?: "#1e222d",
                     fgColor = snapshot.child("fgColor").getValue(String::class.java) ?: "#ffffff",
+                    font = snapshot.child("font").getValue(String::class.java) ?: "default",
                     updatedAt = snapshot.child("updatedAt").getValue(Long::class.java) ?: 0L
                 )
                 WidgetData.save(this@SyncService, data)

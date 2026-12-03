@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "1015974172861",
+    "firebase_url": "https://capibara-e1188-default-rtdb.europe-west1.firebasedatabase.app",
+    "project_id": "capibara-e1188",
+    "storage_bucket": "capibara-e1188.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1015974172861:android:2b99acb0afa62be8bfbfd4",
+        "android_client_info": {
+          "package_name": "com.capibaram.widget"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAUEortuKIYeAOSAHFxX1eVZT0RtcEtTdc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -47,7 +47,7 @@ class SyncService : Service() {
 
         val notification = NotificationCompat.Builder(this, channelId)
             .setContentTitle("Capibaram 🦫")
-            .setContentText("Canlı not bağlantısı aktif")
+            .setContentText("Bağlantı aktif bacaksız ;)")
             .setSmallIcon(R.drawable.ic_capy)
             .setContentIntent(openIntent)
             .setOngoing(true)

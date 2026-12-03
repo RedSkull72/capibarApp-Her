@@ -81,8 +81,8 @@ android {
         applicationId = "com.capibaram.widget"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
     }
 
     buildTypes {
@@ -210,19 +210,20 @@ dependencies {
         android:orientation="vertical"
         android:padding="14dp">
 
-        <LinearLayout
+        <RelativeLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:layout_height="wrap_content">
 
             <TextView
                 android:id="@+id/widget_title"
-                android:layout_width="0dp"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
+                android:layout_centerInParent="true"
                 android:ellipsize="end"
+                android:gravity="center"
                 android:maxLines="1"
+                android:paddingLeft="28dp"
+                android:paddingRight="28dp"
                 android:text="CAPİBARAM 🦫"
                 android:textAllCaps="true"
                 android:textColor="#FFFFFF"
@@ -233,16 +234,18 @@ dependencies {
                 android:id="@+id/widget_badge"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_alignParentEnd="true"
+                android:layout_centerVertical="true"
                 android:background="#33000000"
-                android:paddingLeft="8dp"
+                android:paddingLeft="6dp"
                 android:paddingTop="2dp"
-                android:paddingRight="8dp"
+                android:paddingRight="6dp"
                 android:paddingBottom="2dp"
-                android:text="✨ Dokun"
+                android:text="💖"
                 android:textColor="#FFFFFF"
-                android:textSize="10sp"
+                android:textSize="12sp"
                 android:visibility="gone" />
-        </LinearLayout>
+        </RelativeLayout>
 
         <ImageView
             android:id="@+id/widget_image"
@@ -254,16 +257,31 @@ dependencies {
             android:visibility="gone" />
 
         <TextView
+            android:id="@+id/spacer_top"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:visibility="visible" />
+
+        <TextView
             android:id="@+id/widget_message"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
             android:ellipsize="end"
-            android:maxLines="4"
+            android:gravity="center"
+            android:maxLines="6"
             android:text="Mesaj bekleniyor..."
             android:textColor="#FFFFFF"
-            android:textSize="15sp"
+            android:textSize="22sp"
             android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/spacer_bottom"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:visibility="visible" />
     </LinearLayout>
 </FrameLayout>
 ''',
@@ -346,6 +364,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 
@@ -389,18 +408,39 @@ class CapibaraWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(R.id.widget_title, data.title.ifBlank { "SANA NOT" })
             views.setTextViewText(R.id.widget_message, data.message)
 
-            if (data.animation != "none" && data.animation.isNotBlank()) {
+            val badgeEmoji = when (data.animation) {
+                "hearts" -> "💖"
+                "capybara" -> "🦫"
+                "sparkles" -> "✨"
+                "envelope" -> "💌"
+                else -> ""
+            }
+            if (badgeEmoji.isNotEmpty()) {
+                views.setTextViewText(R.id.widget_badge, badgeEmoji)
                 views.setViewVisibility(R.id.widget_badge, View.VISIBLE)
             } else {
                 views.setViewVisibility(R.id.widget_badge, View.GONE)
             }
 
             val bmp = WidgetData.decodeBitmap(data.imageBase64)
+            val msgLen = data.message.trim().length
             if (bmp != null) {
                 views.setImageViewBitmap(R.id.widget_image, bmp)
                 views.setViewVisibility(R.id.widget_image, View.VISIBLE)
+                views.setViewVisibility(R.id.spacer_top, View.GONE)
+                views.setViewVisibility(R.id.spacer_bottom, View.GONE)
+                val sizeSp = if (msgLen <= 30) 17f else 14f
+                views.setTextViewTextSize(R.id.widget_message, TypedValue.COMPLEX_UNIT_SP, sizeSp)
             } else {
                 views.setViewVisibility(R.id.widget_image, View.GONE)
+                views.setViewVisibility(R.id.spacer_top, View.VISIBLE)
+                views.setViewVisibility(R.id.spacer_bottom, View.VISIBLE)
+                val sizeSp = when {
+                    msgLen <= 20 -> 25f
+                    msgLen <= 55 -> 20f
+                    else -> 16f
+                }
+                views.setTextViewTextSize(R.id.widget_message, TypedValue.COMPLEX_UNIT_SP, sizeSp)
             }
 
             val intent = Intent(context, MainActivity::class.java).apply {
@@ -470,7 +510,7 @@ class SyncService : Service() {
 
         val notification = NotificationCompat.Builder(this, channelId)
             .setContentTitle("Capibaram 🦫")
-            .setContentText("Canlı not bağlantısı aktif")
+            .setContentText("Bağlantı aktif bacaksız ;)")
             .setSmallIcon(R.drawable.ic_capy)
             .setContentIntent(openIntent)
             .setOngoing(true)
@@ -685,6 +725,7 @@ class MainActivity : AppCompatActivity() {
             textSize = 13f
             setTypeface(null, Typeface.BOLD)
             isAllCaps = true
+            gravity = Gravity.CENTER
         }
         cardLayout.addView(titleView)
 
@@ -705,6 +746,7 @@ class MainActivity : AppCompatActivity() {
         msgView = TextView(this).apply {
             textSize = 20f
             setTypeface(null, Typeface.BOLD)
+            gravity = Gravity.CENTER
             setPadding(0, 16, 0, 0)
         }
         cardLayout.addView(msgView)
@@ -849,7 +891,6 @@ class MainActivity : AppCompatActivity() {
                 startService(serviceIntent)
             }
         } catch (e: Exception) {
-            // Arka plan servisi kısıtlanırsa uygulama açıkken senkronize kalır
         }
     }
 }
@@ -863,4 +904,4 @@ for path, content in files.items():
     with open(path, "w", encoding="utf-8") as f:
         f.write(content)
 
-print("✅ Tüm Android proje dosyaları oluşturuldu! Şimdi google-services.json dosyasını 'app/' klasörüne koy.")
+print("✅ Proje v1.1 olarak güncellendi!")

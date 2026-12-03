@@ -80,6 +80,7 @@ class MainActivity : AppCompatActivity() {
             textSize = 13f
             setTypeface(null, Typeface.BOLD)
             isAllCaps = true
+            gravity = Gravity.CENTER
         }
         cardLayout.addView(titleView)
 
@@ -100,6 +101,7 @@ class MainActivity : AppCompatActivity() {
         msgView = TextView(this).apply {
             textSize = 20f
             setTypeface(null, Typeface.BOLD)
+            gravity = Gravity.CENTER
             setPadding(0, 16, 0, 0)
         }
         cardLayout.addView(msgView)
@@ -244,7 +246,6 @@ class MainActivity : AppCompatActivity() {
                 startService(serviceIntent)
             }
         } catch (e: Exception) {
-            // Arka plan servisi kısıtlanırsa uygulama açıkken senkronize kalır
         }
     }
 }

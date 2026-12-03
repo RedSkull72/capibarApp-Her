@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 
@@ -50,18 +51,39 @@ class CapibaraWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(R.id.widget_title, data.title.ifBlank { "SANA NOT" })
             views.setTextViewText(R.id.widget_message, data.message)
 
-            if (data.animation != "none" && data.animation.isNotBlank()) {
+            val badgeEmoji = when (data.animation) {
+                "hearts" -> "💖"
+                "capybara" -> "🦫"
+                "sparkles" -> "✨"
+                "envelope" -> "💌"
+                else -> ""
+            }
+            if (badgeEmoji.isNotEmpty()) {
+                views.setTextViewText(R.id.widget_badge, badgeEmoji)
                 views.setViewVisibility(R.id.widget_badge, View.VISIBLE)
             } else {
                 views.setViewVisibility(R.id.widget_badge, View.GONE)
             }
 
             val bmp = WidgetData.decodeBitmap(data.imageBase64)
+            val msgLen = data.message.trim().length
             if (bmp != null) {
                 views.setImageViewBitmap(R.id.widget_image, bmp)
                 views.setViewVisibility(R.id.widget_image, View.VISIBLE)
+                views.setViewVisibility(R.id.spacer_top, View.GONE)
+                views.setViewVisibility(R.id.spacer_bottom, View.GONE)
+                val sizeSp = if (msgLen <= 30) 17f else 14f
+                views.setTextViewTextSize(R.id.widget_message, TypedValue.COMPLEX_UNIT_SP, sizeSp)
             } else {
                 views.setViewVisibility(R.id.widget_image, View.GONE)
+                views.setViewVisibility(R.id.spacer_top, View.VISIBLE)
+                views.setViewVisibility(R.id.spacer_bottom, View.VISIBLE)
+                val sizeSp = when {
+                    msgLen <= 20 -> 25f
+                    msgLen <= 55 -> 20f
+                    else -> 16f
+                }
+                views.setTextViewTextSize(R.id.widget_message, TypedValue.COMPLEX_UNIT_SP, sizeSp)
             }
 
             val intent = Intent(context, MainActivity::class.java).apply {

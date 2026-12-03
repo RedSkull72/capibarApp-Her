@@ -30,8 +30,8 @@
                 android:ellipsize="end"
                 android:gravity="center"
                 android:maxLines="1"
-                android:paddingLeft="28dp"
-                android:paddingRight="28dp"
+                android:paddingLeft="58dp"
+                android:paddingRight="58dp"
                 android:text="CAPİBARAM 🦫"
                 android:textAllCaps="true"
                 android:textColor="#FFFFFF"
@@ -45,13 +45,13 @@
                 android:layout_alignParentEnd="true"
                 android:layout_centerVertical="true"
                 android:background="#33000000"
-                android:paddingLeft="6dp"
+                android:paddingLeft="8dp"
                 android:paddingTop="2dp"
-                android:paddingRight="6dp"
+                android:paddingRight="8dp"
                 android:paddingBottom="2dp"
-                android:text="💖"
+                android:text="✨ Dokun"
                 android:textColor="#FFFFFF"
-                android:textSize="12sp"
+                android:textSize="10sp"
                 android:visibility="gone" />
         </RelativeLayout>
 

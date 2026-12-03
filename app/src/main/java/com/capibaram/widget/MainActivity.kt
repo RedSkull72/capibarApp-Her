@@ -17,6 +17,7 @@ import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.RelativeLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -32,6 +33,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var cardLayout: LinearLayout
     private lateinit var titleView: TextView
+    private lateinit var badgeView: TextView
     private lateinit var msgView: TextView
     private lateinit var imageView: ImageView
     private lateinit var animOverlay: AnimationOverlayView
@@ -76,13 +78,50 @@ class MainActivity : AppCompatActivity() {
             )
         }
 
+        val topRow = RelativeLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+
         titleView = TextView(this).apply {
             textSize = 13f
             setTypeface(null, Typeface.BOLD)
             isAllCaps = true
             gravity = Gravity.CENTER
+            setPadding(150, 0, 150, 0)
+            layoutParams = RelativeLayout.LayoutParams(
+                RelativeLayout.LayoutParams.MATCH_PARENT,
+                RelativeLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                addRule(RelativeLayout.CENTER_IN_PARENT)
+            }
         }
-        cardLayout.addView(titleView)
+        topRow.addView(titleView)
+
+        badgeView = TextView(this).apply {
+            text = "✨ Dokun"
+            textSize = 11f
+            setTextColor(Color.WHITE)
+            setTypeface(null, Typeface.BOLD)
+            setPadding(22, 6, 22, 6)
+            visibility = View.GONE
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#33000000"))
+                cornerRadius = 24f
+            }
+            layoutParams = RelativeLayout.LayoutParams(
+                RelativeLayout.LayoutParams.WRAP_CONTENT,
+                RelativeLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                addRule(RelativeLayout.ALIGN_PARENT_END)
+                addRule(RelativeLayout.CENTER_VERTICAL)
+            }
+        }
+        topRow.addView(badgeView)
+
+        cardLayout.addView(topRow)
 
         imageView = ImageView(this).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
@@ -172,6 +211,12 @@ class MainActivity : AppCompatActivity() {
         msgView.setTextColor(fgInt)
         titleView.text = data.title
         msgView.text = data.message
+
+        badgeView.visibility = if (data.animation != "none" && data.animation.isNotBlank()) {
+            View.VISIBLE
+        } else {
+            View.GONE
+        }
 
         val bmp = WidgetData.decodeBitmap(data.imageBase64)
         if (bmp != null) {

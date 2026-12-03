@@ -51,15 +51,8 @@ class CapibaraWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(R.id.widget_title, data.title.ifBlank { "SANA NOT" })
             views.setTextViewText(R.id.widget_message, data.message)
 
-            val badgeEmoji = when (data.animation) {
-                "hearts" -> "💖"
-                "capybara" -> "🦫"
-                "sparkles" -> "✨"
-                "envelope" -> "💌"
-                else -> ""
-            }
-            if (badgeEmoji.isNotEmpty()) {
-                views.setTextViewText(R.id.widget_badge, badgeEmoji)
+            if (data.animation != "none" && data.animation.isNotBlank()) {
+                views.setTextViewText(R.id.widget_badge, "✨ Dokun")
                 views.setViewVisibility(R.id.widget_badge, View.VISIBLE)
             } else {
                 views.setViewVisibility(R.id.widget_badge, View.GONE)

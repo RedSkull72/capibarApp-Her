@@ -82,7 +82,7 @@ class CapibaraWidgetProvider : AppWidgetProvider() {
 
             views.setInt(R.id.widget_bg_img, "setColorFilter", bgInt)
             views.setTextColor(R.id.widget_title, fgInt)
-            views.setTextViewText(R.id.widget_title, data.title.ifBlank { "SANA NOT" })
+            views.setTextViewText(R.id.widget_title, data.title.ifBlank { "BAŞLIK" })
 
             if (data.status.isNotBlank()) {
                 views.setTextViewText(R.id.widget_status, data.status)

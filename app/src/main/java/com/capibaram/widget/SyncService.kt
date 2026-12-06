@@ -51,7 +51,7 @@ class SyncService : Service() {
         )
 
         val notification = NotificationCompat.Builder(this, channelId)
-            .setContentTitle("Capibaram 🦫")
+            .setContentTitle("CapibarApp 🦫")
             .setContentText("Bağlantı aktif bacaksız ;)")
             .setSmallIcon(R.drawable.ic_capy)
             .setContentIntent(openIntent)
@@ -73,7 +73,7 @@ class SyncService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val notif = NotificationCompat.Builder(this, "capibaram_her_alerts")
-            .setContentTitle("Capibaram 🦫")
+            .setContentTitle("CapibarApp 🦫")
             .setContentText(text)
             .setSmallIcon(R.drawable.ic_capy)
             .setContentIntent(openIntent)
@@ -110,7 +110,7 @@ class SyncService : Service() {
                 override fun onDataChange(snapshot: DataSnapshot) {
                     if (!snapshot.exists()) return
                     val data = WidgetData(
-                        title = snapshot.child("title").getValue(String::class.java) ?: "SANA NOT",
+                        title = snapshot.child("title").getValue(String::class.java) ?: "BAŞLIK",
                         message = snapshot.child("message").getValue(String::class.java) ?: "",
                         imageBase64 = snapshot.child("imageBase64").getValue(String::class.java) ?: "",
                         animation = snapshot.child("animation").getValue(String::class.java) ?: "none",
@@ -155,7 +155,7 @@ class SyncService : Service() {
                         showAlertNotification("Notuna bakıp duruyorum 🫠")
                     } else if (type == "heartbeat") {
                         triggerHeartbeatVibration()
-                        showAlertNotification("Kalp atışı gönderdi 💓")
+                        showAlertNotification("ÖZLEDİİİMM")
                     }
                 }
                 override fun onCancelled(error: DatabaseError) {}

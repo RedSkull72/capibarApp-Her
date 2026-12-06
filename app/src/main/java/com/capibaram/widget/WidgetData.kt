@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Typeface
 import android.util.Base64
+import java.util.Calendar
 
 data class WidgetData(
     val title: String = "SANA NOT",
@@ -14,6 +15,7 @@ data class WidgetData(
     val bgColor: String = "#1e222d",
     val fgColor: String = "#ffffff",
     val font: String = "default",
+    val status: String = "",
     val updatedAt: Long = 0L
 ) {
     companion object {
@@ -28,6 +30,7 @@ data class WidgetData(
                 .putString("bgColor", data.bgColor)
                 .putString("fgColor", data.fgColor)
                 .putString("font", data.font)
+                .putString("status", data.status)
                 .putLong("updatedAt", data.updatedAt)
                 .apply()
         }
@@ -42,8 +45,44 @@ data class WidgetData(
                 bgColor = p.getString("bgColor", "#1e222d") ?: "#1e222d",
                 fgColor = p.getString("fgColor", "#ffffff") ?: "#ffffff",
                 font = p.getString("font", "default") ?: "default",
+                status = p.getString("status", "") ?: "",
                 updatedAt = p.getLong("updatedAt", 0L)
             )
+        }
+
+        fun saveMeetupDate(context: Context, millis: Long) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putLong("meetupMillis", millis)
+                .apply()
+        }
+
+        fun loadMeetupDate(context: Context): Long {
+            return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getLong("meetupMillis", 0L)
+        }
+
+        fun getCountdownText(context: Context): String {
+            val targetMillis = loadMeetupDate(context)
+            if (targetMillis <= 0L) return ""
+            val today = Calendar.getInstance().apply {
+                set(Calendar.HOUR_OF_DAY, 0)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }
+            val target = Calendar.getInstance().apply {
+                timeInMillis = targetMillis
+                set(Calendar.HOUR_OF_DAY, 0)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }
+            val diffDays = ((target.timeInMillis - today.timeInMillis) / (1000L * 60 * 60 * 24)).toInt()
+            return when {
+                diffDays > 0 -> "⏳ Buluşmaya $diffDays gün kaldı"
+                diffDays == 0 -> "🎉 Bugün buluşuyoruz!"
+                else -> ""
+            }
         }
 
         fun getTypeface(fontKey: String): Typeface {

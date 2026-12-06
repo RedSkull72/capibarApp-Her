@@ -84,11 +84,27 @@ class CapibaraWidgetProvider : AppWidgetProvider() {
             views.setTextColor(R.id.widget_title, fgInt)
             views.setTextViewText(R.id.widget_title, data.title.ifBlank { "SANA NOT" })
 
+            if (data.status.isNotBlank()) {
+                views.setTextViewText(R.id.widget_status, data.status)
+                views.setViewVisibility(R.id.widget_status, View.VISIBLE)
+            } else {
+                views.setViewVisibility(R.id.widget_status, View.GONE)
+            }
+
             if (data.animation != "none" && data.animation.isNotBlank()) {
                 views.setTextViewText(R.id.widget_badge, "✨ Dokun")
                 views.setViewVisibility(R.id.widget_badge, View.VISIBLE)
             } else {
                 views.setViewVisibility(R.id.widget_badge, View.GONE)
+            }
+
+            val countdown = WidgetData.getCountdownText(context)
+            if (countdown.isNotBlank()) {
+                views.setTextColor(R.id.widget_countdown, fgInt)
+                views.setTextViewText(R.id.widget_countdown, countdown)
+                views.setViewVisibility(R.id.widget_countdown, View.VISIBLE)
+            } else {
+                views.setViewVisibility(R.id.widget_countdown, View.GONE)
             }
 
             val bmp = WidgetData.decodeBitmap(data.imageBase64)

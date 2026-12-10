@@ -51,6 +51,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.FirebaseDatabase
@@ -175,8 +176,17 @@ class MainActivity : AppCompatActivity() {
     )
     private val themeButtons = mutableListOf<View>()
 
+    private var pendingCameraUri: Uri? = null
+
     private val pickImageLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) processSelectedImage(uri)
+    }
+
+    private val takePictureLauncher = registerForActivityResult(ActivityResultContracts.TakePicture()) { success: Boolean ->
+        val uri = pendingCameraUri
+        if (success && uri != null) {
+            processSelectedImage(uri)
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -606,10 +616,13 @@ class MainActivity : AppCompatActivity() {
         photoCard.addView(photoPreviewHolder)
 
         val photoPickRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        photoPickRow.addView(makeSmallBtn("🖼️ Galeriden Seç", "#252A36", "#FFFFFF", 2f, 14) {
+        photoPickRow.addView(makeSmallBtn("📸 Kamera", "#252A36", "#FFFFFF", 1.25f, 12) {
+            launchCamera()
+        })
+        photoPickRow.addView(makeSmallBtn("🖼️ Galeri", "#252A36", "#FFFFFF", 1.25f, 12) {
             pickImageLauncher.launch("image/*")
         })
-        photoPickRow.addView(makeSmallBtn("Kaldır", "#252A36", "#F87171", 1f, 0) {
+        photoPickRow.addView(makeSmallBtn("Kaldır", "#252A36", "#F87171", 0.9f, 0) {
             compressedBase64 = ""
             photoPreviewImg.visibility = View.GONE
             photoPreviewPlaceholder.visibility = View.VISIBLE
@@ -1534,11 +1547,26 @@ class MainActivity : AppCompatActivity() {
         previewMsg.setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
     }
 
+    private fun launchCamera() {
+        try {
+            cacheDir.listFiles { f -> f.name.startsWith("cam_") && f.name.endsWith(".jpg") }
+                ?.forEach { it.delete() }
+            val photoFile = File(cacheDir, "cam_${System.currentTimeMillis()}.jpg")
+            val uri = FileProvider.getUriForFile(this, "${packageName}.fileprovider", photoFile)
+            pendingCameraUri = uri
+            takePictureLauncher.launch(uri)
+        } catch (e: Exception) {
+            photoStatusText.setTextColor(Color.parseColor("#F87171"))
+            photoStatusText.text = "Kamera açılamadı: ${e.message}"
+        }
+    }
+
     private fun processSelectedImage(uri: Uri) {
         try {
             val bitmap: Bitmap? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 val source = ImageDecoder.createSource(contentResolver, uri)
                 ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
                     val w = info.size.width; val h = info.size.height
                     val maxDim = maxOf(w, h)
                     if (maxDim > 500) {

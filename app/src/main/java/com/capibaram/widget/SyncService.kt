@@ -294,7 +294,6 @@ class SyncService : Service() {
                     if (ts <= lastTs) return
                     prefs.edit().putLong("last_event_ts", ts).apply()
 
-                    // Çok eski (3 dakikadan eski) alarmı tekrar çaldırma
                     val isFresh = (System.currentTimeMillis() - ts) < 180_000L
 
                     when (type) {

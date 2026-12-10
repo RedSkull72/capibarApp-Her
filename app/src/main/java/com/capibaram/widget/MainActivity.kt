@@ -76,7 +76,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var sharedContainer: LinearLayout
     private lateinit var memoriesContainer: LinearLayout
 
-    // Gönderici Bileşenleri
     private lateinit var previewCard: LinearLayout
     private lateinit var previewVoiceBadge: TextView
     private lateinit var previewTitle: TextView
@@ -92,7 +91,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var recordVoiceBtn: Button
     private lateinit var statusText: TextView
 
-    // Gelen Kutusu Bileşenleri
     private lateinit var inboxCard: LinearLayout
     private lateinit var inboxVoiceBadge: TextView
     private lateinit var inboxTitle: TextView
@@ -103,7 +101,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var playVoiceBtn: Button
     private lateinit var animOverlay: AnimationOverlayView
 
-    // Ortak Sekme Bileşenleri
     private lateinit var thumbPad: TextView
     private lateinit var thumbStatusTxt: TextView
     private lateinit var capyMoodTxt: TextView
@@ -197,7 +194,6 @@ class MainActivity : AppCompatActivity() {
         }
         mainCol.addView(header)
 
-        // 4'lü Sekme Çubuğu
         val tabBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(6, 6, 6, 6)
@@ -511,7 +507,6 @@ class MainActivity : AppCompatActivity() {
         }
         formCard.addView(msgInput)
 
-        // Fotoğraf Satırı (2x2 Fotoğraf Widget'ına gider)
         formCard.addView(makeLabel("Fotoğraf (2x2 Fotoğraf Widget'ını Günceller)", topMargin = 22))
         val photoRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         photoRow.addView(makeSmallBtn("🖼️ Galeriden Seç", "#252A36", "#FFFFFF", 2f, 14) {
@@ -524,7 +519,6 @@ class MainActivity : AppCompatActivity() {
         })
         formCard.addView(photoRow)
 
-        // Sesli Not Satırı (Max 10 sn)
         formCard.addView(makeLabel("Sesli Not (Max 10 sn)", topMargin = 22))
         val voiceRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         recordVoiceBtn = makeSmallBtn("🎙️ Ses Kaydet", "#252A36", "#FFFFFF", 2f, 14) {
@@ -717,7 +711,6 @@ class MainActivity : AppCompatActivity() {
             sendViewedEvent()
         })
 
-        // 3 Modüler Widget Ekleme Bölümü
         inboxContainer.addView(makeLabel("Ana Ekrana Widget Ekle", topMargin = 32))
         inboxContainer.addView(makeFullBtn("📲 Ana Not Widget'ı Ekle", "#252A36", "#FFFFFF", 8) {
             requestPinWidget(CapibaraWidgetProvider::class.java, "CapibarApp Not")
@@ -745,7 +738,6 @@ class MainActivity : AppCompatActivity() {
             visibility = View.GONE
         }
 
-        // 1. Partner Canlı Durum Kartı (Durum + Şarj + Spotify)
         val liveCard = makeCardBox(bottomMargin = 24)
         liveCard.addView(makeLabel("Canlı Durum & Şarj & Spotify"))
         partnerLiveBox = TextView(this).apply {
@@ -758,7 +750,6 @@ class MainActivity : AppCompatActivity() {
         liveCard.addView(partnerLiveBox)
         sharedContainer.addView(liveCard)
 
-        // 2. Parmak Öpücüğü Kartı (Thumb Kiss)
         val kissCard = makeCardBox(bottomMargin = 24).apply { gravity = Gravity.CENTER_HORIZONTAL }
         kissCard.addView(makeLabel("👆 Parmak Öpücüğü (Aynı Anda Basılı Tut)"))
 
@@ -799,7 +790,6 @@ class MainActivity : AppCompatActivity() {
         kissCard.addView(thumbStatusTxt)
         sharedContainer.addView(kissCard)
 
-        // 3. Ortak Kapibara Besleme Kartı
         val capyCard = makeCardBox(bottomMargin = 24).apply { gravity = Gravity.CENTER_HORIZONTAL }
         capyCard.addView(makeLabel("🦫 Ortak Kapibaramız"))
 
@@ -826,7 +816,6 @@ class MainActivity : AppCompatActivity() {
         })
         sharedContainer.addView(capyCard)
 
-        // 4. Uzaktan Uyandırma Alarmı Kartı
         val alarmCard = makeCardBox(bottomMargin = 24)
         alarmCard.addView(makeLabel("⏰ Uzaktan Uyandırma Alarmı"))
         alarmCard.addView(TextView(this).apply {
@@ -841,7 +830,6 @@ class MainActivity : AppCompatActivity() {
             triggerRemoteAlarm()
         })
 
-        // İzin Kısayolları
         alarmCard.addView(makeLabel("Tek Seferlik İzinler (Alarm & Spotify)", topMargin = 26))
         val permRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         permRow.addView(makeSmallBtn("🔔 Ekran Üstü İzni", "#252A36", "#FFFFFF", 1f, 12) {
@@ -881,7 +869,15 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // --- SESLİ NOT KAYIT & OYNATMA ---
+    @Suppress("DEPRECATION")
+    private fun createMediaRecorder(): MediaRecorder {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            MediaRecorder(this)
+        } else {
+            MediaRecorder()
+        }
+    }
+
     private fun toggleVoiceRecording() {
         if (isRecording) {
             stopVoiceRecording()
@@ -894,7 +890,7 @@ class MainActivity : AppCompatActivity() {
         }
         try {
             val outFile = File(cacheDir, "voice_rec.m4a")
-            mediaRecorder = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaRecorder(this) else @Suppress("DEPRECATION") MediaRecorder()).apply {
+            mediaRecorder = createMediaRecorder().apply {
                 setAudioSource(MediaRecorder.AudioSource.MIC)
                 setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
                 setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
@@ -929,12 +925,8 @@ class MainActivity : AppCompatActivity() {
         if (!isRecording) return
         isRecording = false
         val dur = (((System.currentTimeMillis() - recordStartMs) / 1000L).toInt()).coerceIn(1, 10)
-        try {
-            mediaRecorder?.stop()
-        } catch (_: Exception) {}
-        try {
-            mediaRecorder?.release()
-        } catch (_: Exception) {}
+        try { mediaRecorder?.stop() } catch (_: Exception) {}
+        try { mediaRecorder?.release() } catch (_: Exception) {}
         mediaRecorder = null
 
         val file = File(cacheDir, "voice_rec.m4a")
@@ -966,7 +958,7 @@ class MainActivity : AppCompatActivity() {
             }
             playVoiceBtn.text = "⏹️ Sesi Durdur"
             sendViewedEvent()
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             Toast.makeText(this, "Ses oynatılamadı", Toast.LENGTH_SHORT).show()
         }
     }
@@ -981,7 +973,6 @@ class MainActivity : AppCompatActivity() {
         playVoiceBtn.text = if (d.voiceSec > 0) "🔊 Sesli Notu Dinle (${d.voiceSec} sn)" else "🔊 Sesli Notu Dinle"
     }
 
-    // --- PARMAK ÖPÜCÜĞÜ ---
     private fun setThumbKissState(active: Boolean) {
         val pin = resolvePin() ?: return
         val now = System.currentTimeMillis()
@@ -1042,7 +1033,6 @@ class MainActivity : AppCompatActivity() {
             })
     }
 
-    // --- ORTAK KAPİBARA ---
     private fun feedCapybara() {
         val pin = resolvePin()
         if (pin == null) {
@@ -1088,7 +1078,6 @@ class MainActivity : AppCompatActivity() {
             })
     }
 
-    // --- UZAKTAN ALARM ---
     private fun triggerRemoteAlarm() {
         val pin = resolvePin()
         if (pin == null) {
@@ -1144,7 +1133,6 @@ class MainActivity : AppCompatActivity() {
             })
     }
 
-    // --- DİĞER ETKİLEŞİMLER ---
     private fun resolvePin(): String? {
         val fromInput = pinInput.text.toString().trim()
         val pin = if (fromInput.isNotBlank()) fromInput else AppConfig.getSavedPin(this)
@@ -1614,7 +1602,6 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) {}
     }
 
-    // --- UI YARDIMCILARI ---
     private fun makeTabButton(label: String, onClick: () -> Unit): TextView {
         return TextView(this).apply {
             text = label; textSize = 12f; setTypeface(null, Typeface.BOLD)

@@ -14,7 +14,7 @@ import java.util.Calendar
 data class WidgetData(
     val title: String = "BAŞLIK",
     val message: String = "Henüz mesaj yok 🦫",
-    val imageBase64: String = "",
+    val photoBase64: String = "",
     val voiceBase64: String = "",
     val voiceSec: Int = 0,
     val animation: String = "none",
@@ -25,11 +25,10 @@ data class WidgetData(
 ) {
     companion object {
         fun save(context: Context, data: WidgetData) {
-            val prefs = context.getSharedPreferences(AppConfig.PREFS_DATA, Context.MODE_PRIVATE)
-            val editor = prefs.edit()
+            context.getSharedPreferences(AppConfig.PREFS_DATA, Context.MODE_PRIVATE).edit()
                 .putString("title", data.title)
                 .putString("message", data.message)
-                .putString("imageBase64", data.imageBase64)
+                .putString("lastPhotoBase64", data.photoBase64)
                 .putString("voiceBase64", data.voiceBase64)
                 .putInt("voiceSec", data.voiceSec)
                 .putString("animation", data.animation)
@@ -37,10 +36,7 @@ data class WidgetData(
                 .putString("fgColor", data.fgColor)
                 .putString("font", data.font)
                 .putLong("updatedAt", data.updatedAt)
-            if (data.imageBase64.isNotBlank()) {
-                editor.putString("lastPhotoBase64", data.imageBase64)
-            }
-            editor.apply()
+                .apply()
         }
 
         fun load(context: Context): WidgetData {
@@ -48,7 +44,7 @@ data class WidgetData(
             return WidgetData(
                 title = p.getString("title", "BAŞLIK") ?: "BAŞLIK",
                 message = p.getString("message", "Henüz mesaj yok 🦫") ?: "",
-                imageBase64 = p.getString("imageBase64", "") ?: "",
+                photoBase64 = p.getString("lastPhotoBase64", "") ?: "",
                 voiceBase64 = p.getString("voiceBase64", "") ?: "",
                 voiceSec = p.getInt("voiceSec", 0),
                 animation = p.getString("animation", "none") ?: "none",
@@ -97,7 +93,7 @@ data class WidgetData(
             val hrs = (System.currentTimeMillis() - lastFed) / (1000L * 60 * 60)
             val text = when {
                 hrs < 8 -> "🦫 Kapibara Tok & Mutlu 🍊"
-                hrs < 20 -> "🦫 Kapibara Acıktı 🥺"
+                hrs < 20 -> "🦫 Capibaran acıktı 🍊"
                 else -> "🦫 Kapibara Somurtuyor 😤"
             }
             return text to count

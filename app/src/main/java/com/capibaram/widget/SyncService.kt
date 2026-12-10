@@ -68,7 +68,6 @@ class SyncService : Service() {
     private var lastPushedCharging = false
     private var receiversRegistered = false
 
-    // Alarm state
     private var alarmPlayer: MediaPlayer? = null
     private val alarmHandler = Handler(Looper.getMainLooper())
     private var alarmVol = 0.12f
@@ -317,13 +316,11 @@ class SyncService : Service() {
     }
 
     private fun triggerPulseVibration() {
-        val pattern = longArrayOf(0, 220, 180, 220)
-        vibratePattern(pattern)
+        vibratePattern(longArrayOf(0, 220, 180, 220))
     }
 
     private fun triggerHeartbeatVibration() {
-        val pattern = longArrayOf(0, 140, 110, 260, 350, 140, 110, 260)
-        vibratePattern(pattern)
+        vibratePattern(longArrayOf(0, 140, 110, 260, 350, 140, 110, 260))
     }
 
     private fun vibratePattern(pattern: LongArray) {
@@ -351,10 +348,15 @@ class SyncService : Service() {
             inboxListener = object : ValueEventListener {
                 override fun onDataChange(snapshot: DataSnapshot) {
                     if (!snapshot.exists()) return
+                    val photoB64 = if (snapshot.hasChild("photoBase64")) {
+                        snapshot.child("photoBase64").getValue(String::class.java) ?: ""
+                    } else {
+                        snapshot.child("imageBase64").getValue(String::class.java) ?: ""
+                    }
                     val data = WidgetData(
                         title = snapshot.child("title").getValue(String::class.java) ?: "BAŞLIK",
                         message = snapshot.child("message").getValue(String::class.java) ?: "",
-                        imageBase64 = snapshot.child("imageBase64").getValue(String::class.java) ?: "",
+                        photoBase64 = photoB64,
                         voiceBase64 = snapshot.child("voiceBase64").getValue(String::class.java) ?: "",
                         voiceSec = (snapshot.child("voiceSec").getValue(Long::class.java) ?: 0L).toInt(),
                         animation = snapshot.child("animation").getValue(String::class.java) ?: "none",

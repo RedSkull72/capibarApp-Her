@@ -75,31 +75,43 @@ class MainActivity : AppCompatActivity() {
     private lateinit var sharedContainer: LinearLayout
     private lateinit var memoriesContainer: LinearLayout
 
+    // Ortak PIN
+    private lateinit var pinInput: EditText
+
+    // 1. Kutu: Ana Not Widget'i Bilesenleri (Fotografsiz)
     private lateinit var previewCard: LinearLayout
     private lateinit var previewVoiceBadge: TextView
     private lateinit var previewTitle: TextView
     private lateinit var previewBadge: TextView
-    private lateinit var previewImg: ImageView
     private lateinit var previewMsg: TextView
     private lateinit var previewCountdown: TextView
-
-    private lateinit var pinInput: EditText
     private lateinit var titleInput: EditText
     private lateinit var animSpinner: Spinner
     private lateinit var msgInput: EditText
     private lateinit var recordVoiceBtn: Button
-    private lateinit var statusText: TextView
+    private lateinit var noteStatusText: TextView
 
+    // 2. Kutu: 2x2 Fotograf Widget'i Bilesenleri
+    private lateinit var photoPreviewImg: ImageView
+    private lateinit var photoPreviewPlaceholder: TextView
+    private lateinit var photoStatusText: TextView
+
+    // 3. Kutu: 1x2 Durum Widget'i Bilesenleri
+    private lateinit var durumStatusText: TextView
+
+    // Gelen Kutusu Bilesenleri
     private lateinit var inboxCard: LinearLayout
     private lateinit var inboxVoiceBadge: TextView
     private lateinit var inboxTitle: TextView
     private lateinit var inboxBadge: TextView
-    private lateinit var inboxImg: ImageView
     private lateinit var inboxMsg: TextView
     private lateinit var inboxCountdown: TextView
     private lateinit var playVoiceBtn: Button
+    private lateinit var inboxPhotoCard: LinearLayout
+    private lateinit var inboxPhotoImg: ImageView
     private lateinit var animOverlay: AnimationOverlayView
 
+    // Ortak Sekme Bilesenleri
     private lateinit var thumbPad: TextView
     private lateinit var thumbStatusTxt: TextView
     private lateinit var capyMoodTxt: TextView
@@ -283,15 +295,31 @@ class MainActivity : AppCompatActivity() {
     private fun buildSendTab(parent: LinearLayout) {
         sendContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
+        // 0. Ortak PIN Kutusu
+        val pinCard = makeCardBox(bottomMargin = 24)
+        pinCard.addView(makeLabel("🔐 Güvenlik PIN'i"))
+        pinInput = makeInput("Örn: 2709").apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setText(AppConfig.getSavedPin(this@MainActivity))
+        }
+        pinCard.addView(pinInput)
+        sendContainer.addView(pinCard)
+
+        // ======================================================
+        // 1. KUTU: ANA NOT WIDGET'I (Fotografsiz)
+        // ======================================================
+        val noteCard = makeCardBox(bottomMargin = 28)
+        noteCard.addView(makeSectionHeader("📝 Ana Not Widget'ı"))
+
         previewCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(40, 36, 40, 36)
-            minimumHeight = 320
+            setPadding(36, 32, 36, 32)
+            minimumHeight = 280
             gravity = Gravity.CENTER_HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = 28 }
+            ).apply { bottomMargin = 26 }
         }
 
         val topRow = RelativeLayout(this).apply {
@@ -328,7 +356,7 @@ class MainActivity : AppCompatActivity() {
             setTypeface(null, Typeface.BOLD)
             isAllCaps = true
             gravity = Gravity.CENTER
-            setPadding(150, 0, 150, 0)
+            setPadding(135, 0, 135, 0)
             layoutParams = RelativeLayout.LayoutParams(
                 RelativeLayout.LayoutParams.MATCH_PARENT,
                 RelativeLayout.LayoutParams.WRAP_CONTENT
@@ -358,15 +386,6 @@ class MainActivity : AppCompatActivity() {
         topRow.addView(previewBadge)
         previewCard.addView(topRow)
 
-        previewImg = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            visibility = View.GONE
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 380
-            ).apply { topMargin = 20; bottomMargin = 14 }
-        }
-        previewCard.addView(previewImg)
-
         previewMsg = TextView(this).apply {
             text = "Buraya yazdığın not anında ekranına düşecek..."
             textSize = 21f
@@ -375,7 +394,7 @@ class MainActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = 20; bottomMargin = 10 }
+            ).apply { topMargin = 22; bottomMargin = 10 }
         }
         previewCard.addView(previewMsg)
 
@@ -387,49 +406,14 @@ class MainActivity : AppCompatActivity() {
             setPadding(0, 10, 0, 0)
         }
         previewCard.addView(previewCountdown)
-        sendContainer.addView(previewCard)
-
-        val formCard = makeCardBox()
-
-        formCard.addView(makeLabel("Güvenlik PIN'i"))
-        pinInput = makeInput("Örn: 2709").apply {
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            setText(AppConfig.getSavedPin(this@MainActivity))
-        }
-        formCard.addView(pinInput)
-
-        formCard.addView(makeLabel("Anlık Durumun (1x2 Durum Widget'ına Gider)", topMargin = 22))
-        val statusScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
-        val statusRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        AppConfig.STATUS_OPTIONS.forEachIndexed { idx, st ->
-            val chip = TextView(this).apply {
-                text = if (st.isEmpty()) "❌ Yok" else st
-                textSize = 12f
-                setTextColor(Color.WHITE)
-                setTypeface(null, Typeface.BOLD)
-                setPadding(24, 16, 24, 16)
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { rightMargin = 14 }
-                setOnClickListener {
-                    selectedStatus = st
-                    refreshStatusChips(idx)
-                    pushQuickStatus(st)
-                }
-            }
-            statusChipViews.add(chip)
-            statusRow.addView(chip)
-        }
-        statusScroll.addView(statusRow)
-        formCard.addView(statusScroll)
+        noteCard.addView(previewCard)
 
         val rowTitleAnim = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = 22 }
+            )
         }
 
         val colTitle = LinearLayout(this).apply {
@@ -472,9 +456,9 @@ class MainActivity : AppCompatActivity() {
         }
         colAnim.addView(animSpinner)
         rowTitleAnim.addView(colAnim)
-        formCard.addView(rowTitleAnim)
+        noteCard.addView(rowTitleAnim)
 
-        formCard.addView(makeLabel("Yazı Tipi", topMargin = 22))
+        noteCard.addView(makeLabel("Yazı Tipi", topMargin = 22))
         val fontRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         fonts.forEachIndexed { idx, pair ->
             val fBtn = TextView(this).apply {
@@ -496,29 +480,17 @@ class MainActivity : AppCompatActivity() {
             fontButtons.add(fBtn)
             fontRow.addView(fBtn)
         }
-        formCard.addView(fontRow)
+        noteCard.addView(fontRow)
 
-        formCard.addView(makeLabel("Mesajın", topMargin = 22))
+        noteCard.addView(makeLabel("Mesajın", topMargin = 22))
         msgInput = makeInput("Mesajını yaz...").apply {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             minLines = 3
             gravity = Gravity.TOP or Gravity.START
         }
-        formCard.addView(msgInput)
+        noteCard.addView(msgInput)
 
-        formCard.addView(makeLabel("Fotoğraf (2x2 Fotoğraf Widget'ını Günceller)", topMargin = 22))
-        val photoRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        photoRow.addView(makeSmallBtn("🖼️ Galeriden Seç", "#252A36", "#FFFFFF", 2f, 14) {
-            pickImageLauncher.launch("image/*")
-        })
-        photoRow.addView(makeSmallBtn("Kaldır", "#252A36", "#F87171", 1f, 0) {
-            compressedBase64 = ""
-            previewImg.visibility = View.GONE
-            updatePreviewStyle()
-        })
-        formCard.addView(photoRow)
-
-        formCard.addView(makeLabel("Sesli Not (Max 10 sn)", topMargin = 22))
+        noteCard.addView(makeLabel("Sesli Not (Max 10 sn)", topMargin = 22))
         val voiceRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         recordVoiceBtn = makeSmallBtn("🎙️ Ses Kaydet", "#252A36", "#FFFFFF", 2f, 14) {
             toggleVoiceRecording()
@@ -531,9 +503,9 @@ class MainActivity : AppCompatActivity() {
             recordVoiceBtn.text = "🎙️ Ses Kaydet"
             updatePreviewStyle()
         })
-        formCard.addView(voiceRow)
+        noteCard.addView(voiceRow)
 
-        formCard.addView(makeLabel("Widget Rengi", topMargin = 22))
+        noteCard.addView(makeLabel("Widget Rengi", topMargin = 22))
         val paletteRow1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val paletteRow2 = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -565,31 +537,148 @@ class MainActivity : AppCompatActivity() {
                 else -> paletteRow3.addView(swatch)
             }
         }
-        formCard.addView(paletteRow1)
-        formCard.addView(paletteRow2)
-        formCard.addView(paletteRow3)
+        noteCard.addView(paletteRow1)
+        noteCard.addView(paletteRow2)
+        noteCard.addView(paletteRow3)
 
-        formCard.addView(makeFullBtn("Gönder", "#F59E0B", "#000000", 34) { sendToFirebase() })
+        noteCard.addView(makeFullBtn("Gönder", "#F59E0B", "#000000", 30) { sendNoteToFirebase() })
 
         val quickRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = 18 }
+            ).apply { topMargin = 16 }
         }
         quickRow.addView(makeSmallBtn("💓 Özledim", "#3B1D2A", "#FFFFFF", 1f, 14) { sendHeartbeat() })
         quickRow.addView(makeSmallBtn("📅 Buluşma Günü", "#252A36", "#FFFFFF", 1f, 0) { openMeetupPicker() })
-        formCard.addView(quickRow)
+        noteCard.addView(quickRow)
 
-        statusText = TextView(this).apply {
+        noteStatusText = TextView(this).apply {
             text = ""
             textSize = 13f
             setTypeface(null, Typeface.BOLD)
             gravity = Gravity.CENTER
-            setPadding(0, 22, 0, 0)
+            setPadding(0, 18, 0, 0)
         }
-        formCard.addView(statusText)
-        sendContainer.addView(formCard)
+        noteCard.addView(noteStatusText)
+        sendContainer.addView(noteCard)
+
+        // ======================================================
+        // 2. KUTU: 2x2 FOTOGRAF WIDGET'I (Kendi guncelle butonu)
+        // ======================================================
+        val photoCard = makeCardBox(bottomMargin = 28)
+        photoCard.addView(makeSectionHeader("🖼️ Fotoğraf Widget'ı (2x2)"))
+
+        val photoPreviewHolder = FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(420, 420).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                bottomMargin = 22
+            }
+        }
+
+        photoPreviewPlaceholder = TextView(this).apply {
+            text = "🖼️\nFotoğraf Seçilmedi"
+            textSize = 13f
+            setTextColor(Color.parseColor("#64748B"))
+            setTypeface(null, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#101318"))
+                setStroke(2, Color.parseColor("#2A2F3D"))
+                cornerRadius = 48f
+            }
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        }
+        photoPreviewHolder.addView(photoPreviewPlaceholder)
+
+        photoPreviewImg = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.FIT_XY
+            visibility = View.GONE
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        }
+        photoPreviewHolder.addView(photoPreviewImg)
+        photoCard.addView(photoPreviewHolder)
+
+        val photoPickRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        photoPickRow.addView(makeSmallBtn("🖼️ Galeriden Seç", "#252A36", "#FFFFFF", 2f, 14) {
+            pickImageLauncher.launch("image/*")
+        })
+        photoPickRow.addView(makeSmallBtn("Kaldır", "#252A36", "#F87171", 1f, 0) {
+            compressedBase64 = ""
+            photoPreviewImg.visibility = View.GONE
+            photoPreviewPlaceholder.visibility = View.VISIBLE
+            photoStatusText.setTextColor(Color.parseColor("#94A3B8"))
+            photoStatusText.text = "Widget'tan silmek için 'Fotoğrafı Güncelle'ye bas."
+        })
+        photoCard.addView(photoPickRow)
+
+        photoCard.addView(makeFullBtn("Fotoğrafı Güncelle", "#F59E0B", "#000000", 20) {
+            sendPhotoToFirebase()
+        })
+
+        photoStatusText = TextView(this).apply {
+            text = ""
+            textSize = 13f
+            setTypeface(null, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setPadding(0, 18, 0, 0)
+        }
+        photoCard.addView(photoStatusText)
+        sendContainer.addView(photoCard)
+
+        // ======================================================
+        // 3. KUTU: 1x2 DURUM WIDGET'I
+        // ======================================================
+        val statusCard = makeCardBox(bottomMargin = 12)
+        statusCard.addView(makeSectionHeader("🔋 Durum Widget'ı (1x2)"))
+        statusCard.addView(TextView(this).apply {
+            text = "Seçtiğin durum 1x2 widget'ta anında güncellenir, pil otomatik senkronize olur."
+            textSize = 12f
+            setTextColor(Color.parseColor("#94A3B8"))
+            setPadding(0, 0, 0, 18)
+        })
+
+        val statusScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+        val statusRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        AppConfig.STATUS_OPTIONS.forEachIndexed { idx, st ->
+            val chip = TextView(this).apply {
+                text = if (st.isEmpty()) "❌ Yok" else st
+                textSize = 12f
+                setTextColor(Color.WHITE)
+                setTypeface(null, Typeface.BOLD)
+                setPadding(24, 16, 24, 16)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { rightMargin = 14 }
+                setOnClickListener {
+                    selectedStatus = st
+                    refreshStatusChips(idx)
+                    pushQuickStatus(st)
+                }
+            }
+            statusChipViews.add(chip)
+            statusRow.addView(chip)
+        }
+        statusScroll.addView(statusRow)
+        statusCard.addView(statusScroll)
+
+        durumStatusText = TextView(this).apply {
+            text = ""
+            textSize = 13f
+            setTypeface(null, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setPadding(0, 18, 0, 0)
+        }
+        statusCard.addView(durumStatusText)
+        sendContainer.addView(statusCard)
+
         parent.addView(sendContainer)
     }
 
@@ -599,6 +688,7 @@ class MainActivity : AppCompatActivity() {
             visibility = View.GONE
         }
 
+        // Ana Not Karti (Fotografsiz)
         inboxCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(44, 44, 44, 44)
@@ -671,22 +761,11 @@ class MainActivity : AppCompatActivity() {
         inboxTopRow.addView(inboxBadge)
         inboxCard.addView(inboxTopRow)
 
-        inboxImg = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            adjustViewBounds = true
-            visibility = View.GONE
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = 26; bottomMargin = 16 }
-        }
-        inboxCard.addView(inboxImg)
-
         inboxMsg = TextView(this).apply {
             textSize = 20f
             setTypeface(null, Typeface.BOLD)
             gravity = Gravity.CENTER
-            setPadding(0, 16, 0, 0)
+            setPadding(0, 22, 0, 0)
         }
         inboxCard.addView(inboxMsg)
 
@@ -700,15 +779,35 @@ class MainActivity : AppCompatActivity() {
         inboxCard.addView(inboxCountdown)
         inboxContainer.addView(inboxCard)
 
-        playVoiceBtn = makeFullBtn("🔊 Sesli Notu Dinle", "#14532D", "#FFFFFF", 24) {
+        playVoiceBtn = makeFullBtn("🔊 Sesli Notu Dinle", "#14532D", "#FFFFFF", 22) {
             playInboxVoice()
         }.apply { visibility = View.GONE }
         inboxContainer.addView(playVoiceBtn)
 
-        inboxContainer.addView(makeFullBtn("✨ Animasyonu Tekrar Oynat", "#F59E0B", "#000000", 24) {
+        inboxContainer.addView(makeFullBtn("✨ Animasyonu Tekrar Oynat", "#F59E0B", "#000000", 22) {
             animOverlay.trigger(if (currentInboxAnim == "none") "hearts" else currentInboxAnim)
             sendViewedEvent()
         })
+
+        // Ayri 2x2 Gelen Fotograf Karti
+        inboxPhotoCard = makeCardBox(bottomMargin = 0).apply {
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = 26 }
+        }
+        inboxPhotoCard.addView(makeLabel("🖼️ Gelen Fotoğraf (2x2)"))
+        inboxPhotoImg = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            adjustViewBounds = true
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = 8 }
+        }
+        inboxPhotoCard.addView(inboxPhotoImg)
+        inboxContainer.addView(inboxPhotoCard)
 
         inboxContainer.addView(makeLabel("Ana Ekrana Widget Ekle", topMargin = 32))
         inboxContainer.addView(makeFullBtn("📲 Ana Not Widget'ı Ekle", "#252A36", "#FFFFFF", 8) {
@@ -894,8 +993,8 @@ class MainActivity : AppCompatActivity() {
             recordVoiceBtn.text = "⏹️ Kayıt: 0/10 sn"
             updateRecordTimer()
         } catch (e: Exception) {
-            statusText.setTextColor(Color.parseColor("#F87171"))
-            statusText.text = "Kayıt başlatılamadı: ${e.message}"
+            noteStatusText.setTextColor(Color.parseColor("#F87171"))
+            noteStatusText.text = "Kayıt başlatılamadı: ${e.message}"
         }
     }
 
@@ -1006,7 +1105,7 @@ class MainActivity : AppCompatActivity() {
                         }
                         pFresh -> {
                             thumbStatusTxt.setTextColor(Color.parseColor("#4ADE80"))
-                            thumbStatusTxt.text = "Partnerin şu an basıyor! Hemen basılı tut 👆"
+                            thumbStatusTxt.text = "Şu an basıyor! Hemen basılı tut 👆"
                         }
                         myFresh -> {
                             thumbStatusTxt.setTextColor(Color.parseColor("#FBBF24"))
@@ -1056,10 +1155,11 @@ class MainActivity : AppCompatActivity() {
 
                     val mood = WidgetData.getCapybaraMood(this@MainActivity).first
                     capyMoodTxt.text = mood
+                    val otherName = if (AppConfig.IS_HIM) "Partnerin" else "Bacaksızın"
                     val who = when {
                         by.isBlank() -> ""
                         by == AppConfig.MY_ROLE -> " • Son besleyen: Sen"
-                        else -> " • Son besleyen: Partnerin"
+                        else -> " • Son besleyen: $otherName"
                     }
                     capyStatsTxt.text = "Toplam $count mandalina yedi$who"
                 }
@@ -1121,33 +1221,42 @@ class MainActivity : AppCompatActivity() {
     private fun sendHeartbeat() {
         val pin = resolvePin()
         if (pin == null) {
-            statusText.setTextColor(Color.parseColor("#F87171"))
-            statusText.text = "Önce PIN gir."
+            noteStatusText.setTextColor(Color.parseColor("#F87171"))
+            noteStatusText.text = "Önce PIN gir."
             return
         }
         FirebaseDatabase.getInstance().getReference(AppConfig.SEND_EVENT_NODE)
             .setValue(mapOf("type" to "heartbeat", "ts" to System.currentTimeMillis(), "pin" to pin))
             .addOnSuccessListener {
-                statusText.setTextColor(Color.parseColor("#F472B6"))
-                statusText.text = "💓 ÖZLEDİİİMM gönderildi!"
+                noteStatusText.setTextColor(Color.parseColor("#F472B6"))
+                noteStatusText.text = "💓 ÖZLEDİİİMM gönderildi!"
             }
     }
 
     private fun pushQuickStatus(statusStr: String) {
-        val pin = resolvePin() ?: return
+        val pin = resolvePin()
+        if (pin == null) {
+            durumStatusText.setTextColor(Color.parseColor("#F87171"))
+            durumStatusText.text = "Önce yukarıdan PIN gir."
+            return
+        }
         FirebaseDatabase.getInstance().getReference(AppConfig.MY_STATUS_NODE)
             .updateChildren(mapOf("status" to statusStr, "pin" to pin, "updatedAt" to System.currentTimeMillis()))
             .addOnSuccessListener {
-                statusText.setTextColor(Color.parseColor("#4ADE80"))
-                statusText.text = if (statusStr.isEmpty()) "1x2 Durum temizlendi." else "1x2 Durum güncellendi: $statusStr"
+                durumStatusText.setTextColor(Color.parseColor("#4ADE80"))
+                durumStatusText.text = if (statusStr.isEmpty()) "✅ 1x2 Durum temizlendi." else "✅ Güncellendi: $statusStr"
+            }
+            .addOnFailureListener { err ->
+                durumStatusText.setTextColor(Color.parseColor("#F87171"))
+                durumStatusText.text = "Hata: ${err.message}"
             }
     }
 
     private fun openMeetupPicker() {
         val pin = resolvePin()
         if (pin == null) {
-            statusText.setTextColor(Color.parseColor("#F87171"))
-            statusText.text = "Önce PIN gir."
+            noteStatusText.setTextColor(Color.parseColor("#F87171"))
+            noteStatusText.text = "Önce PIN gir."
             return
         }
         val cal = Calendar.getInstance()
@@ -1159,8 +1268,8 @@ class MainActivity : AppCompatActivity() {
                     WidgetData.saveMeetupDate(this, millis)
                     CapibaraWidgetProvider.updateAllWidgets(this)
                     updatePreviewStyle()
-                    statusText.setTextColor(Color.parseColor("#4ADE80"))
-                    statusText.text = "📅 Buluşma tarihi ayarlandı!"
+                    noteStatusText.setTextColor(Color.parseColor("#4ADE80"))
+                    noteStatusText.text = "📅 Buluşma tarihi ayarlandı!"
                 }
         }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).show()
     }
@@ -1218,7 +1327,8 @@ class MainActivity : AppCompatActivity() {
                             ).apply { bottomMargin = 22 }
                         }
 
-                        val senderLabel = if (sender == AppConfig.MY_ROLE) "Sen" else "Bacaksızın"
+                        val otherName = if (AppConfig.IS_HIM) "Partnerin" else "Bacaksızın"
+                        val senderLabel = if (sender == AppConfig.MY_ROLE) "Sen" else otherName
                         card.addView(TextView(this@MainActivity).apply {
                             text = "$senderLabel • ${if (ts > 0) fmt.format(Date(ts)) else ""}"
                             textSize = 11f; setTextColor(fgInt); alpha = 0.75f; setTypeface(null, Typeface.BOLD)
@@ -1287,11 +1397,12 @@ class MainActivity : AppCompatActivity() {
             inboxCountdown.visibility = View.GONE
         }
 
-        val bmp = WidgetData.decodeBitmap(data.imageBase64)
+        val bmp = WidgetData.decodeBitmap(data.photoBase64)
         if (bmp != null) {
-            inboxImg.setImageBitmap(bmp); inboxImg.visibility = View.VISIBLE
+            inboxPhotoImg.setImageBitmap(bmp)
+            inboxPhotoCard.visibility = View.VISIBLE
         } else {
-            inboxImg.visibility = View.GONE
+            inboxPhotoCard.visibility = View.GONE
         }
 
         currentInboxAnim = data.animation
@@ -1306,10 +1417,15 @@ class MainActivity : AppCompatActivity() {
             .addValueEventListener(object : ValueEventListener {
                 override fun onDataChange(snapshot: DataSnapshot) {
                     if (!snapshot.exists()) return
+                    val photoB64 = if (snapshot.hasChild("photoBase64")) {
+                        snapshot.child("photoBase64").getValue(String::class.java) ?: ""
+                    } else {
+                        snapshot.child("imageBase64").getValue(String::class.java) ?: ""
+                    }
                     val data = WidgetData(
                         title = snapshot.child("title").getValue(String::class.java) ?: "BAŞLIK",
                         message = snapshot.child("message").getValue(String::class.java) ?: "",
-                        imageBase64 = snapshot.child("imageBase64").getValue(String::class.java) ?: "",
+                        photoBase64 = photoB64,
                         voiceBase64 = snapshot.child("voiceBase64").getValue(String::class.java) ?: "",
                         voiceSec = (snapshot.child("voiceSec").getValue(Long::class.java) ?: 0L).toInt(),
                         animation = snapshot.child("animation").getValue(String::class.java) ?: "none",
@@ -1392,7 +1508,7 @@ class MainActivity : AppCompatActivity() {
     private fun updatePreviewStyle() {
         val bgInt = Color.parseColor(selectedBg)
         val fgInt = Color.parseColor(selectedFg)
-        previewCard.background = GradientDrawable().apply { setColor(bgInt); cornerRadius = 52f }
+        previewCard.background = GradientDrawable().apply { setColor(bgInt); cornerRadius = 48f }
         previewTitle.setTextColor(fgInt)
         previewMsg.setTextColor(fgInt)
         previewCountdown.setTextColor(fgInt)
@@ -1410,15 +1526,10 @@ class MainActivity : AppCompatActivity() {
         }
 
         val len = msgInput.text.toString().trim().length
-        val hasImg = previewImg.visibility == View.VISIBLE
-        val sizeSp = if (hasImg) {
-            if (len <= 30) 17f else 14f
-        } else {
-            when {
-                len <= 20 -> 24f
-                len <= 55 -> 19f
-                else -> 16f
-            }
+        val sizeSp = when {
+            len <= 20 -> 24f
+            len <= 55 -> 19f
+            else -> 16f
         }
         previewMsg.setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
     }
@@ -1450,27 +1561,31 @@ class MainActivity : AppCompatActivity() {
                 bitmap.compress(Bitmap.CompressFormat.JPEG, 75, out)
                 val b64 = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
                 compressedBase64 = "data:image/jpeg;base64,$b64"
-                previewImg.setImageBitmap(bitmap)
-                previewImg.visibility = View.VISIBLE
-                updatePreviewStyle()
+                val rounded = WidgetData.makeRoundedSquareBitmap(bitmap, sizePx = 420, cornerPx = 54f)
+                photoPreviewImg.setImageBitmap(rounded)
+                photoPreviewImg.visibility = View.VISIBLE
+                photoPreviewPlaceholder.visibility = View.GONE
+                photoStatusText.setTextColor(Color.parseColor("#94A3B8"))
+                photoStatusText.text = "Hazır! Göndermek için 'Fotoğrafı Güncelle'ye bas."
             }
         } catch (e: Exception) {
-            statusText.setTextColor(Color.parseColor("#F87171"))
-            statusText.text = "Fotoğraf işlenemedi: ${e.message}"
+            photoStatusText.setTextColor(Color.parseColor("#F87171"))
+            photoStatusText.text = "Fotoğraf işlenemedi: ${e.message}"
         }
     }
 
-    private fun sendToFirebase() {
+    // Sadece Ana Not Widget'ini gunceller (2x2 fotografa dokunmaz)
+    private fun sendNoteToFirebase() {
         val pin = resolvePin()
         if (pin == null) {
-            statusText.setTextColor(Color.parseColor("#F87171"))
-            statusText.text = "Önce PIN gir."
+            noteStatusText.setTextColor(Color.parseColor("#F87171"))
+            noteStatusText.text = "Önce yukarıdan PIN gir."
             return
         }
         if (isRecording) stopVoiceRecording()
 
-        statusText.setTextColor(Color.parseColor("#FBBF24"))
-        statusText.text = "Gönderiliyor..."
+        noteStatusText.setTextColor(Color.parseColor("#FBBF24"))
+        noteStatusText.text = "Not gönderiliyor..."
 
         val now = System.currentTimeMillis()
         val titleVal = titleInput.text.toString().trim()
@@ -1480,7 +1595,6 @@ class MainActivity : AppCompatActivity() {
             "pin" to pin,
             "title" to titleVal,
             "message" to msgVal,
-            "imageBase64" to compressedBase64,
             "voiceBase64" to recordedVoiceBase64,
             "voiceSec" to recordedVoiceSec,
             "animation" to selectedAnim,
@@ -1492,14 +1606,14 @@ class MainActivity : AppCompatActivity() {
 
         val db = FirebaseDatabase.getInstance()
         db.getReference(AppConfig.SEND_WIDGET_NODE)
-            .setValue(payload)
+            .updateChildren(payload)
             .addOnSuccessListener {
                 val memPayload = mapOf(
                     "pin" to pin,
                     "sender" to AppConfig.MY_ROLE,
                     "title" to titleVal,
                     "message" to msgVal,
-                    "imageBase64" to compressedBase64,
+                    "imageBase64" to "",
                     "bgColor" to selectedBg,
                     "fgColor" to selectedFg,
                     "font" to selectedFont,
@@ -1510,12 +1624,62 @@ class MainActivity : AppCompatActivity() {
                 recordedVoiceSec = 0
                 recordVoiceBtn.text = "🎙️ Ses Kaydet"
                 updatePreviewStyle()
-                statusText.setTextColor(Color.parseColor("#4ADE80"))
-                statusText.text = "✅ Gönderildi!"
+                noteStatusText.setTextColor(Color.parseColor("#4ADE80"))
+                noteStatusText.text = "✅ Ana not güncellendi!"
             }
             .addOnFailureListener { err ->
-                statusText.setTextColor(Color.parseColor("#F87171"))
-                statusText.text = "Hata: ${err.message}"
+                noteStatusText.setTextColor(Color.parseColor("#F87171"))
+                noteStatusText.text = "Hata: ${err.message}"
+            }
+    }
+
+    // Sadece 2x2 Fotograf Widget'ini gunceller (Ana nota dokunmaz)
+    private fun sendPhotoToFirebase() {
+        val pin = resolvePin()
+        if (pin == null) {
+            photoStatusText.setTextColor(Color.parseColor("#F87171"))
+            photoStatusText.text = "Önce yukarıdan PIN gir."
+            return
+        }
+
+        photoStatusText.setTextColor(Color.parseColor("#FBBF24"))
+        photoStatusText.text = "Fotoğraf güncelleniyor..."
+
+        val now = System.currentTimeMillis()
+        val payload = mapOf(
+            "pin" to pin,
+            "photoBase64" to compressedBase64,
+            "imageBase64" to "",
+            "photoUpdatedAt" to now
+        )
+
+        val db = FirebaseDatabase.getInstance()
+        db.getReference(AppConfig.SEND_WIDGET_NODE)
+            .updateChildren(payload)
+            .addOnSuccessListener {
+                if (compressedBase64.isNotBlank()) {
+                    val memPayload = mapOf(
+                        "pin" to pin,
+                        "sender" to AppConfig.MY_ROLE,
+                        "title" to "FOTOĞRAF",
+                        "message" to "",
+                        "imageBase64" to compressedBase64,
+                        "bgColor" to "#181B22",
+                        "fgColor" to "#ffffff",
+                        "font" to "default",
+                        "ts" to now
+                    )
+                    db.getReference("memories").push().setValue(memPayload)
+                    photoStatusText.setTextColor(Color.parseColor("#4ADE80"))
+                    photoStatusText.text = "✅ 2x2 Fotoğraf widget'ı güncellendi!"
+                } else {
+                    photoStatusText.setTextColor(Color.parseColor("#4ADE80"))
+                    photoStatusText.text = "✅ 2x2 Fotoğraf widget'ı temizlendi!"
+                }
+            }
+            .addOnFailureListener { err ->
+                photoStatusText.setTextColor(Color.parseColor("#F87171"))
+                photoStatusText.text = "Hata: ${err.message}"
             }
     }
 
@@ -1575,6 +1739,16 @@ class MainActivity : AppCompatActivity() {
             gravity = Gravity.CENTER; setPadding(0, 20, 0, 20)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             setOnClickListener { onClick() }
+        }
+    }
+
+    private fun makeSectionHeader(textStr: String): TextView {
+        return TextView(this).apply {
+            text = textStr
+            textSize = 15f
+            setTextColor(Color.parseColor("#F59E0B"))
+            setTypeface(null, Typeface.BOLD)
+            setPadding(0, 0, 0, 20)
         }
     }
 

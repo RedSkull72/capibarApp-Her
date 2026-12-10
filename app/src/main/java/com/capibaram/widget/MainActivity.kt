@@ -295,6 +295,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        AppConfig.pushBatteryNow(this)
+    }
+
     override fun onPause() {
         super.onPause()
         setThumbKissState(false)

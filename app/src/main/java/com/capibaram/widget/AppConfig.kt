@@ -2,7 +2,12 @@ package com.capibaram.widget
 
 import android.content.Context
 import com.google.firebase.FirebaseApp
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
+import android.os.Build
 import com.google.firebase.FirebaseOptions
+import com.google.firebase.database.FirebaseDatabase
 
 object AppConfig {
     val IS_HIM = false
@@ -47,5 +52,47 @@ object AppConfig {
     fun savePin(context: Context, pin: String) {
         context.getSharedPreferences(PREFS_PIN, Context.MODE_PRIVATE)
             .edit().putString("saved_pin", pin).apply()
+        pushBatteryNow(context)
+    }
+
+    fun readBattery(context: Context): Pair<Int, Boolean> {
+        try {
+            val intent = context.applicationContext.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            if (intent != null) {
+                val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+                val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
+                val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+                val charging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+                    status == BatteryManager.BATTERY_STATUS_FULL
+                if (level >= 0 && scale > 0) {
+                    return ((level * 100) / scale) to charging
+                }
+            }
+        } catch (_: Exception) {}
+        return try {
+            val bm = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
+            val cap = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1
+            val chg = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) bm?.isCharging ?: false else false
+            cap to chg
+        } catch (_: Exception) {
+            -1 to false
+        }
+    }
+
+    fun pushBatteryNow(context: Context) {
+        val pin = getSavedPin(context)
+        if (pin.isBlank()) return
+        val (pct, charging) = readBattery(context)
+        if (pct < 0) return
+        ensureFirebase(context)
+        FirebaseDatabase.getInstance().getReference(MY_STATUS_NODE)
+            .updateChildren(
+                mapOf(
+                    "battery" to pct,
+                    "charging" to charging,
+                    "pin" to pin,
+                    "updatedAt" to System.currentTimeMillis()
+                )
+            )
     }
 }

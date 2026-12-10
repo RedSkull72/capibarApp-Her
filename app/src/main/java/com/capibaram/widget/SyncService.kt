@@ -98,7 +98,7 @@ class SyncService : Service() {
                 status == BatteryManager.BATTERY_STATUS_FULL
             if (level >= 0 && scale > 0) {
                 val pct = (level * 100) / scale
-                if (kotlin.math.abs(pct - lastPushedBat) >= 2 || charging != lastPushedCharging) {
+                if (lastPushedBat < 0 || kotlin.math.abs(pct - lastPushedBat) >= 1 || charging != lastPushedCharging) {
                     pushBattery(pct, charging)
                 }
             }
@@ -118,6 +118,7 @@ class SyncService : Service() {
             return START_STICKY
         }
         registerBatteryReceiver()
+        val (initPct, initChg) = AppConfig.readBattery(this); if (initPct >= 0) pushBattery(initPct, initChg)
         attachListeners()
         return START_STICKY
     }
@@ -132,10 +133,12 @@ class SyncService : Service() {
     private fun pushBattery(pct: Int, charging: Boolean) {
         val pin = AppConfig.getSavedPin(this)
         if (pin.isBlank()) return
-        lastPushedBat = pct
-        lastPushedCharging = charging
         FirebaseDatabase.getInstance().getReference(AppConfig.MY_STATUS_NODE)
-            .updateChildren(mapOf("battery" to pct, "charging" to charging, "pin" to pin))
+            .updateChildren(mapOf("battery" to pct, "charging" to charging, "pin" to pin, "updatedAt" to System.currentTimeMillis()))
+            .addOnSuccessListener {
+                lastPushedBat = pct
+                lastPushedCharging = charging
+            }
     }
 
     private fun startForegroundNotification() {

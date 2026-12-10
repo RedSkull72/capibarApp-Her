@@ -432,7 +432,7 @@ class SyncService : Service() {
                             triggerHeartbeatVibration()
                             showAlertNotification("ÖZLEDİİİMM", 1)
                         }
-                        "thumb_ping" -> if (isFresh) showAlertNotification("Parmak izine basıyor, yetiş! 👆💖", 2)
+                        "thumb_ping" -> if (isFresh) showAlertNotification("Parmak izine basıyorum, yetiş! 👆💖", 2)
                         "fed_capy" -> showAlertNotification("Kapibaramıza mandalina verdi! 🍊🦫", 2)
                         "woke_up" -> showAlertNotification("Uyandı! 🥱☀️", 2)
                         "alarm" -> if (isFresh) launchRemoteAlarm(extraMsg)

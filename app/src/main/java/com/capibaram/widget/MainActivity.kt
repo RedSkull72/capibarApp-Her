@@ -793,7 +793,7 @@ class MainActivity : AppCompatActivity() {
         capyCard.addView(makeLabel("🦫 Ortak Kapibaramız"))
 
         capyMoodTxt = TextView(this).apply {
-            text = "🦫 Kapibara seni bekliyor 🍊"
+            text = "🦫 Capibaran acıktı 🍊"
             textSize = 18f
             setTextColor(Color.WHITE)
             setTypeface(null, Typeface.BOLD)
@@ -1218,7 +1218,7 @@ class MainActivity : AppCompatActivity() {
                             ).apply { bottomMargin = 22 }
                         }
 
-                        val senderLabel = if (sender == AppConfig.MY_ROLE) "Sen" else "Partnerin"
+                        val senderLabel = if (sender == AppConfig.MY_ROLE) "Sen" else "Bacaksızın"
                         card.addView(TextView(this@MainActivity).apply {
                             text = "$senderLabel • ${if (ts > 0) fmt.format(Date(ts)) else ""}"
                             textSize = 11f; setTextColor(fgInt); alpha = 0.75f; setTypeface(null, Typeface.BOLD)

@@ -93,7 +93,7 @@ data class WidgetData(
             val p = context.getSharedPreferences(AppConfig.PREFS_DATA, Context.MODE_PRIVATE)
             val lastFed = p.getLong("capyLastFedAt", 0L)
             val count = p.getInt("capyFedCount", 0)
-            if (lastFed == 0L) return "🦫 Kapibara seni bekliyor 🍊" to count
+            if (lastFed == 0L) return "🦫 Capibaran acıktı 🍊" to count
             val hrs = (System.currentTimeMillis() - lastFed) / (1000L * 60 * 60)
             val text = when {
                 hrs < 8 -> "🦫 Kapibara Tok & Mutlu 🍊"

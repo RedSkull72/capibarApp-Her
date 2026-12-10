@@ -24,7 +24,6 @@ import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
-import android.provider.Settings
 import android.text.Editable
 import android.text.InputFilter
 import android.text.InputType
@@ -739,7 +738,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         val liveCard = makeCardBox(bottomMargin = 24)
-        liveCard.addView(makeLabel("Canlı Durum & Şarj & Spotify"))
+        liveCard.addView(makeLabel("Canlı Durum & Pil"))
         partnerLiveBox = TextView(this).apply {
             text = "Henüz veri yok 🦫"
             textSize = 15f
@@ -829,16 +828,6 @@ class MainActivity : AppCompatActivity() {
         alarmCard.addView(makeFullBtn("🚨 Alarm Çaldır", "#DC2626", "#FFFFFF", 20) {
             triggerRemoteAlarm()
         })
-
-        alarmCard.addView(makeLabel("Tek Seferlik İzinler (Alarm & Spotify)", topMargin = 26))
-        val permRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        permRow.addView(makeSmallBtn("🔔 Ekran Üstü İzni", "#252A36", "#FFFFFF", 1f, 12) {
-            openOverlayPermission()
-        })
-        permRow.addView(makeSmallBtn("🎵 Spotify İzni", "#252A36", "#FFFFFF", 1f, 0) {
-            openMusicListenerPermission()
-        })
-        alarmCard.addView(permRow)
 
         sharedFeedbackTxt = TextView(this).apply {
             text = ""
@@ -1094,23 +1083,6 @@ class MainActivity : AppCompatActivity() {
             }
     }
 
-    private fun openOverlayPermission() {
-        try {
-            val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
-            startActivity(intent)
-        } catch (_: Exception) {
-            Toast.makeText(this, "Ayarlar > Uygulamalar > CapibarApp > Diğer uygulamaların üzerinde göster", Toast.LENGTH_LONG).show()
-        }
-    }
-
-    private fun openMusicListenerPermission() {
-        try {
-            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-        } catch (_: Exception) {
-            Toast.makeText(this, "Ayarlar > Bildirim Erişimi > CapibarApp'i aç", Toast.LENGTH_LONG).show()
-        }
-    }
-
     private fun listenPartnerStatus() {
         FirebaseDatabase.getInstance().getReference(AppConfig.PARTNER_STATUS_NODE)
             .addValueEventListener(object : ValueEventListener {
@@ -1118,16 +1090,11 @@ class MainActivity : AppCompatActivity() {
                     val st = snapshot.child("status").getValue(String::class.java) ?: ""
                     val bat = (snapshot.child("battery").getValue(Long::class.java) ?: -1L).toInt()
                     val chg = snapshot.child("charging").getValue(Boolean::class.java) ?: false
-                    val mus = snapshot.child("music").getValue(String::class.java) ?: ""
-                    WidgetData.savePartnerStatus(this@MainActivity, st, bat, chg, mus)
+                    WidgetData.savePartnerStatus(this@MainActivity, st, bat, chg)
                     StatusWidgetProvider.updateAllWidgets(this@MainActivity)
 
                     val batStr = if (bat < 0) "Bilinmiyor" else if (chg) "⚡ %$bat (Şarjda)" else if (bat <= 15) "🪫 %$bat (Düşük!)" else "🔋 %$bat"
-                    val sb = StringBuilder()
-                    sb.append("Durum: ${st.ifBlank { "Belirtilmedi" }}\n")
-                    sb.append("Şarj: $batStr")
-                    if (mus.isNotBlank()) sb.append("\n🎵 Dinliyor: $mus")
-                    partnerLiveBox.text = sb.toString()
+                    partnerLiveBox.text = "Durum: ${st.ifBlank { "Belirtilmedi" }}\nPil: $batStr"
                 }
                 override fun onCancelled(error: DatabaseError) {}
             })

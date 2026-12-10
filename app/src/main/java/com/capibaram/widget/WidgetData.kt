@@ -64,22 +64,20 @@ data class WidgetData(
             return p.getString("lastPhotoBase64", "") ?: ""
         }
 
-        fun savePartnerStatus(context: Context, status: String, battery: Int, charging: Boolean, music: String) {
+        fun savePartnerStatus(context: Context, status: String, battery: Int, charging: Boolean) {
             context.getSharedPreferences(AppConfig.PREFS_DATA, Context.MODE_PRIVATE).edit()
                 .putString("partnerStatus", status)
                 .putInt("partnerBattery", battery)
                 .putBoolean("partnerCharging", charging)
-                .putString("partnerMusic", music)
                 .apply()
         }
 
-        fun loadPartnerStatus(context: Context): QuadStatus {
+        fun loadPartnerStatus(context: Context): PartnerStatus {
             val p = context.getSharedPreferences(AppConfig.PREFS_DATA, Context.MODE_PRIVATE)
-            return QuadStatus(
+            return PartnerStatus(
                 status = p.getString("partnerStatus", "") ?: "",
                 battery = p.getInt("partnerBattery", -1),
-                charging = p.getBoolean("partnerCharging", false),
-                music = p.getString("partnerMusic", "") ?: ""
+                charging = p.getBoolean("partnerCharging", false)
             )
         }
 
@@ -187,9 +185,8 @@ data class WidgetData(
     }
 }
 
-data class QuadStatus(
+data class PartnerStatus(
     val status: String,
     val battery: Int,
-    val charging: Boolean,
-    val music: String
+    val charging: Boolean
 )

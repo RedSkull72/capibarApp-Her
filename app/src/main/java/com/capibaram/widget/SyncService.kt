@@ -9,9 +9,15 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.media.AudioAttributes
+import android.media.AudioManager
+import android.media.MediaPlayer
+import android.media.RingtoneManager
 import android.os.BatteryManager
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -21,8 +27,36 @@ import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.ValueEventListener
+import java.lang.ref.WeakReference
 
 class SyncService : Service() {
+
+    companion object {
+        const val ACTION_STOP_ALARM = "capibarapp.ACTION_STOP_ALARM"
+        var activeAlarmActivity: WeakReference<AlarmActivity>? = null
+        private var instance: SyncService? = null
+
+        fun stopActiveAlarm(context: Context, sendReply: Boolean) {
+            val svc = instance
+            if (svc != null) {
+                svc.stopAlarmInternal(sendReply)
+            } else {
+                try {
+                    val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                    nm.cancel(999)
+                } catch (_: Exception) {}
+                activeAlarmActivity?.get()?.finish()
+                if (sendReply) {
+                    val pin = AppConfig.getSavedPin(context)
+                    if (pin.isNotBlank()) {
+                        AppConfig.ensureFirebase(context)
+                        FirebaseDatabase.getInstance().getReference(AppConfig.SEND_EVENT_NODE)
+                            .setValue(mapOf("type" to "woke_up", "ts" to System.currentTimeMillis(), "pin" to pin))
+                    }
+                }
+            }
+        }
+    }
 
     private var inboxListener: ValueEventListener? = null
     private var partnerStatusListener: ValueEventListener? = null
@@ -34,33 +68,39 @@ class SyncService : Service() {
     private var lastPushedCharging = false
     private var receiversRegistered = false
 
-    private val systemReceiver = object : BroadcastReceiver() {
+    // Alarm state
+    private var alarmPlayer: MediaPlayer? = null
+    private val alarmHandler = Handler(Looper.getMainLooper())
+    private var alarmVol = 0.12f
+    private var prevAlarmStreamVol = -1
+    private var alarmRunning = false
+
+    private val alarmFadeRunnable = object : Runnable {
+        override fun run() {
+            if (!alarmRunning) return
+            alarmVol = (alarmVol + 0.14f).coerceAtMost(1.0f)
+            try { alarmPlayer?.setVolume(alarmVol, alarmVol) } catch (_: Exception) {}
+            triggerPulseVibration()
+            if (alarmVol < 1.0f) {
+                alarmHandler.postDelayed(this, 1000L)
+            } else {
+                alarmHandler.postDelayed({ if (alarmRunning) triggerPulseVibration() }, 1800L)
+            }
+        }
+    }
+
+    private val batteryReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent == null) return
-            when (intent.action) {
-                Intent.ACTION_BATTERY_CHANGED -> {
-                    val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
-                    val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
-                    val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
-                    val charging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
-                        status == BatteryManager.BATTERY_STATUS_FULL
-                    if (level >= 0 && scale > 0) {
-                        val pct = (level * 100) / scale
-                        if (kotlin.math.abs(pct - lastPushedBat) >= 2 || charging != lastPushedCharging) {
-                            pushBattery(pct, charging)
-                        }
-                    }
-                }
-                "com.spotify.music.metadatachanged" -> {
-                    val track = intent.getStringExtra("track").orEmpty()
-                    val artist = intent.getStringExtra("artist").orEmpty()
-                    if (track.isNotBlank()) {
-                        pushMusic(if (artist.isNotBlank()) "$track - $artist" else track)
-                    }
-                }
-                "com.spotify.music.playbackstatechanged" -> {
-                    val playing = intent.getBooleanExtra("playing", false)
-                    if (!playing) pushMusic("")
+            if (intent?.action != Intent.ACTION_BATTERY_CHANGED) return
+            val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+            val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
+            val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+            val charging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+                status == BatteryManager.BATTERY_STATUS_FULL
+            if (level >= 0 && scale > 0) {
+                val pct = (level * 100) / scale
+                if (kotlin.math.abs(pct - lastPushedBat) >= 2 || charging != lastPushedCharging) {
+                    pushBattery(pct, charging)
                 }
             }
         }
@@ -68,24 +108,25 @@ class SyncService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        instance = this
         AppConfig.ensureFirebase(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         startForegroundNotification()
-        registerDeviceReceivers()
+        if (intent?.action == ACTION_STOP_ALARM) {
+            stopAlarmInternal(sendReply = intent.getBooleanExtra("send_reply", true))
+            return START_STICKY
+        }
+        registerBatteryReceiver()
         attachListeners()
         return START_STICKY
     }
 
-    private fun registerDeviceReceivers() {
+    private fun registerBatteryReceiver() {
         if (receiversRegistered) return
-        val filter = IntentFilter().apply {
-            addAction(Intent.ACTION_BATTERY_CHANGED)
-            addAction("com.spotify.music.metadatachanged")
-            addAction("com.spotify.music.playbackstatechanged")
-        }
-        ContextCompat.registerReceiver(this, systemReceiver, filter, ContextCompat.RECEIVER_EXPORTED)
+        val filter = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
+        ContextCompat.registerReceiver(this, batteryReceiver, filter, ContextCompat.RECEIVER_EXPORTED)
         receiversRegistered = true
     }
 
@@ -96,13 +137,6 @@ class SyncService : Service() {
         lastPushedCharging = charging
         FirebaseDatabase.getInstance().getReference(AppConfig.MY_STATUS_NODE)
             .updateChildren(mapOf("battery" to pct, "charging" to charging, "pin" to pin))
-    }
-
-    private fun pushMusic(track: String) {
-        val pin = AppConfig.getSavedPin(this)
-        if (pin.isBlank()) return
-        FirebaseDatabase.getInstance().getReference(AppConfig.MY_STATUS_NODE)
-            .updateChildren(mapOf("music" to track, "pin" to pin))
     }
 
     private fun startForegroundNotification() {
@@ -167,7 +201,84 @@ class SyncService : Service() {
         manager.notify((System.currentTimeMillis() % 10000).toInt() + 300, notif)
     }
 
+    private fun startSoftAlarmSound() {
+        stopAlarmInternal(sendReply = false)
+        alarmRunning = true
+        alarmVol = 0.12f
+
+        try {
+            val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            val cur = am.getStreamVolume(AudioManager.STREAM_ALARM)
+            val max = am.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+            if (cur == 0 && max > 0) {
+                prevAlarmStreamVol = cur
+                am.setStreamVolume(AudioManager.STREAM_ALARM, (max * 0.65f).toInt().coerceAtLeast(1), 0)
+            }
+        } catch (_: Exception) {}
+
+        try {
+            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+
+            alarmPlayer = MediaPlayer().apply {
+                setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ALARM)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                )
+                setDataSource(this@SyncService, uri)
+                isLooping = true
+                prepare()
+                setVolume(alarmVol, alarmVol)
+                start()
+            }
+            alarmHandler.postDelayed(alarmFadeRunnable, 1000L)
+        } catch (_: Exception) {
+            triggerPulseVibration()
+        }
+
+        alarmHandler.postDelayed({ if (alarmRunning) stopAlarmInternal(sendReply = false) }, 60_000L)
+    }
+
+    private fun stopAlarmInternal(sendReply: Boolean) {
+        val wasRunning = alarmRunning
+        alarmRunning = false
+        alarmHandler.removeCallbacksAndMessages(null)
+        try {
+            alarmPlayer?.stop()
+            alarmPlayer?.release()
+        } catch (_: Exception) {}
+        alarmPlayer = null
+
+        if (prevAlarmStreamVol >= 0) {
+            try {
+                val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                am.setStreamVolume(AudioManager.STREAM_ALARM, prevAlarmStreamVol, 0)
+            } catch (_: Exception) {}
+            prevAlarmStreamVol = -1
+        }
+
+        try {
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.cancel(999)
+        } catch (_: Exception) {}
+
+        activeAlarmActivity?.get()?.finish()
+
+        if (sendReply && wasRunning) {
+            val pin = AppConfig.getSavedPin(this)
+            if (pin.isNotBlank()) {
+                FirebaseDatabase.getInstance().getReference(AppConfig.SEND_EVENT_NODE)
+                    .setValue(mapOf("type" to "woke_up", "ts" to System.currentTimeMillis(), "pin" to pin))
+            }
+        }
+    }
+
     private fun launchRemoteAlarm(msg: String) {
+        startSoftAlarmSound()
+
         val alarmIntent = Intent(this, AlarmActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra("alarm_msg", msg)
@@ -176,15 +287,26 @@ class SyncService : Service() {
             this, 999, alarmIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+
+        val stopIntent = Intent(this, SyncService::class.java).apply {
+            action = ACTION_STOP_ALARM
+            putExtra("send_reply", true)
+        }
+        val stopPending = PendingIntent.getService(
+            this, 998, stopIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val alarmNotif = NotificationCompat.Builder(this, "capibaram_alarm_ch")
             .setContentTitle("⏰ CapibarApp Uyandırma")
-            .setContentText(msg.ifBlank { "Uyanma vakti! Dokun 🥱" })
+            .setContentText(msg.ifBlank { "Uyanma vakti! 🥱" })
             .setSmallIcon(AppConfig.ICON_RES)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setFullScreenIntent(fullScreenPending, true)
             .setContentIntent(fullScreenPending)
+            .addAction(0, "Uyandım 🥱", stopPending)
             .setOngoing(true)
             .build()
         manager.notify(999, alarmNotif)
@@ -194,8 +316,17 @@ class SyncService : Service() {
         } catch (_: Exception) {}
     }
 
+    private fun triggerPulseVibration() {
+        val pattern = longArrayOf(0, 220, 180, 220)
+        vibratePattern(pattern)
+    }
+
     private fun triggerHeartbeatVibration() {
         val pattern = longArrayOf(0, 140, 110, 260, 350, 140, 110, 260)
+        vibratePattern(pattern)
+    }
+
+    private fun vibratePattern(pattern: LongArray) {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 val vm = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
@@ -247,8 +378,7 @@ class SyncService : Service() {
                     val st = snapshot.child("status").getValue(String::class.java) ?: ""
                     val bat = (snapshot.child("battery").getValue(Long::class.java) ?: -1L).toInt()
                     val chg = snapshot.child("charging").getValue(Boolean::class.java) ?: false
-                    val mus = snapshot.child("music").getValue(String::class.java) ?: ""
-                    WidgetData.savePartnerStatus(this@SyncService, st, bat, chg, mus)
+                    WidgetData.savePartnerStatus(this@SyncService, st, bat, chg)
                     StatusWidgetProvider.updateAllWidgets(this@SyncService)
                 }
                 override fun onCancelled(error: DatabaseError) {}
@@ -315,8 +445,10 @@ class SyncService : Service() {
     }
 
     override fun onDestroy() {
+        stopAlarmInternal(sendReply = false)
+        instance = null
         if (receiversRegistered) {
-            try { unregisterReceiver(systemReceiver) } catch (_: Exception) {}
+            try { unregisterReceiver(batteryReceiver) } catch (_: Exception) {}
             receiversRegistered = false
         }
         val db = FirebaseDatabase.getInstance()

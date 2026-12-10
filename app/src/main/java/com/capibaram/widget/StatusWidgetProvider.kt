@@ -42,12 +42,8 @@ class StatusWidgetProvider : AppWidgetProvider() {
                 if (st.battery in 0..15 && !st.charging) Color.parseColor("#F87171") else Color.parseColor("#94A3B8")
             )
 
-            val bottomLine = if (st.music.isNotBlank()) "🎵 ${st.music}" else capy
-            views.setTextViewText(R.id.music_or_capy_text, bottomLine)
-            views.setTextColor(
-                R.id.music_or_capy_text,
-                if (st.music.isNotBlank()) Color.parseColor("#4ADE80") else Color.parseColor("#FBBF24")
-            )
+            views.setTextViewText(R.id.music_or_capy_text, capy)
+            views.setTextColor(R.id.music_or_capy_text, Color.parseColor("#FBBF24"))
 
             val intent = Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
